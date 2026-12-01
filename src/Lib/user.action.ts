@@ -1256,12 +1256,12 @@ export const HCARegistration = async (HCA: HCAInfo) => {
   aadharHash: hashValue(HCA.AadharNumber),
 });
 
-// if (existingHCA) {
-//   return {
-//     success: false,
-//     message: `${decrypt(existingHCA.Surname)} ${decrypt(existingHCA.FirstName)} ${decrypt(existingHCA.LastName)} already has an account with this Aadhaar number.`,
-//   };
-// }
+if (existingHCA) {
+  return {
+    success: false,
+    message: `${decrypt(existingHCA.Surname)} ${decrypt(existingHCA.FirstName)} ${decrypt(existingHCA.LastName)} already has an account with this Aadhaar number.`,
+  };
+}
 
     
     const encryptedData = {
@@ -2175,7 +2175,7 @@ const FinelResult = await collection.insertOne({
     return {
       success: true,
       message:
-        "Your Complete Information registered Successfully with Curate Digital AI",
+        "Your Complete Information registered Successfully with Curate Health Care Service",
       insertedId: FinelResult.insertedId.toString(),
     };
   } catch (err: any) {

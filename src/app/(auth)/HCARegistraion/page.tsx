@@ -656,6 +656,7 @@ const HEIGHT_OPTIONS = Array.from(
     async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       const payment = Number(form.PaymentforStaff);
+       SetUpdateingStatus(false);
 if (payment <= 0) {
   showWarningPopup("Payment for staff must be greater than 0.");
   return;
@@ -828,16 +829,7 @@ if (!isAnyFieldEmpty && !isReasonEmpty) {
          
        
             setUpdatedStatusMessage("Creating account and saving profile...");
-const Complitinfo = await PostHCAFullRegistration(FinelForm);
-
-
-if (!Complitinfo?.success) {
-  setUpdatedStatusMessage(
-   Complitinfo.message
-  );
-  return;
-}
-           const PrimaryDetails = await HCARegistration(payload);
+                       const PrimaryDetails = await HCARegistration(payload);
 
 if (!PrimaryDetails.success===true) {
   setUpdatedStatusMessage(
@@ -872,6 +864,16 @@ PrimaryDetails.message
 
   return;
 }
+const Complitinfo = await PostHCAFullRegistration(FinelForm);
+
+
+if (!Complitinfo?.success) {
+  setUpdatedStatusMessage(
+   Complitinfo.message
+  );
+  return;
+}
+
 
 
 
