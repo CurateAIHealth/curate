@@ -29,7 +29,7 @@ import axios from "axios";
 import RepleasementHCPPopup from "../RelasementHCPPopup/page";
 import { GetHCACEmailandContact, GetUserInformation, HCASalaryUpdate, UpdateReason, UpdateReplacmentData, UpdateUserCurrentstatusInHCPView } from "@/Lib/user.action";
 import { useRouter } from "next/navigation";
-import { SetDeploymentInfo } from "@/Redux/action";
+import { SetDeploymentInfo, setUsers } from "@/Redux/action";
 import SalaryPopup from "../HCPSalary/page";
 
 type YesNo = "Yes" | "No" | "";
@@ -281,6 +281,18 @@ email || "");
     GetEmail();
   }
 }, [hcaRegistrationNumber]);
+
+   const GetHCPPayment = (A: any) => {
+    if (!UserFullInfo?.length || !A) return "Not Entered";
+
+    const address =
+      UserFullInfo
+        ?.map((each: any) => each?.HCAComplitInformation)
+        ?.find((info: any) => info?.UserId === A)
+      ?.["PaymentforStaff"]||0;
+
+    return Number(address) 
+  };
 const generateOTP = () => {
   return Math.floor(
     100000 + Math.random() * 900000
@@ -1881,21 +1893,21 @@ const UpdateReplacement = async (
     const refreshResponse = await axios.post("/api/AdminPageInfo", {
       userId,
       Month: MonthInfo,
-      refreshType: [ "fullInfo", "registeredUsers", "deployment"],
+      refreshType: [ "registeredUsers", "deployment"],
     });
     logStage(currentOperation, "http_response", { httpStatus: refreshResponse.status });
     const refreshedData = refreshResponse.data;
   
     const deployedLength = refreshedData?.data?.deployedLength;
+
+    console.log("Refreshed Data:", refreshedData);
    
     dispatch(SetDeploymentInfo(deployedLength));
-     dispatch(
-            refreshedData.data.registeredUsers
+     dispatch(setUsers(refreshedData.data.registeredUsers)
+            
           )
     
-           dispatch(
-            refreshedData.data.fullInfo
-          )
+         
 
     // SUCCESS
     logStage("replacement submission", "success");
@@ -2377,11 +2389,32 @@ ReplacementQuestions
           filteredHcps={filterProfilePic}
           onAssign={async(hcp) => {
 
-            const selected = HCA_List.find(
-              (hca: any) => hca.userId === hcp.UserId
-            );
-         
-            
+            const Firstselected:any = filterProfilePic.find(
+              (hca: any) => hca.UserId=== hcp.UserId);
+              if(GetHCPPayment(Firstselected.UserId)===0){
+                setShowCareTakerPriceUpdate(true)
+              }
+ const selected = {
+  AadharNumber: "2222-3333-4444",
+  Age: undefined,
+  ClientStatus: undefined,
+  Contact: Firstselected.HCPContactNumber,
+  CurrentStatus: Firstselected.CurrentStatus,
+  DetailedVerification: undefined,
+  Email: undefined,
+  EmailVerification: undefined,
+  FirstName: Firstselected.HCPFirstName,
+  
+  Location: Firstselected.CurrentAddress || "",
+  Status: undefined,
+  HCPPrice:GetHCPPayment(Firstselected.UserId),
+  VerificationStatus: undefined,
+  id: Firstselected.UserId,
+  payTerms: undefined,
+  provider: undefined,
+  userId: Firstselected.UserId,
+  userType: Firstselected.userType,
+};    
             setselectedHCP(selected);
             setselectedAssignHCP(selected)
             setShowHCAList(false);

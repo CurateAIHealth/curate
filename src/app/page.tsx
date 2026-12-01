@@ -192,7 +192,7 @@ if (!userId) {
         }
 
         if (!mounted) return;
-console.log("Dashboard Data:", dashboardData);
+
       dispatch(setUsers(dashboardData.registeredUsers ?? []));
 dispatch(setFullInfo(dashboardData.fullInfo ?? []));
 dispatch(SetDeploymentInfo(dashboardData.deployedLength ?? []));
