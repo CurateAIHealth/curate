@@ -195,7 +195,16 @@ const ProfileInformation=useSelector((state:any)=>state.Useriinformation)
   const BENCH_CACHE_KEY = "benchListInfo";
   const BENCH_CACHE_TTL = 20 * 60 * 1000;
   const pathname = usePathname();
+  console.log("DASHBOARD: run() started", {
+  userId: localStorage.getItem("UserId"),
+  pathname,
+});console.log("DASHBOARD PAGE RENDER");
 const run = useCallback(async () => {
+  console.log("ACTUAL RUN FUNCTION EXECUTED", {
+    time: new Date().toISOString(),
+    userId: localStorage.getItem("UserId"),
+    updatedRefreshCount,
+  });
   const userId = localStorage.getItem("UserId");
 
   if (!userId) {
@@ -230,7 +239,9 @@ const run = useCallback(async () => {
     setLoading(false);
   }
 }, [dispatch, router]);;
-
+useEffect(() => {
+  console.log("REFRESH COUNT CHANGED:", updatedRefreshCount);
+}, [updatedRefreshCount]);
 useEffect(() => {
   void run();
 }, [run, updatedRefreshCount]);
@@ -1182,7 +1193,7 @@ const loadHolidayRoster = async (
           <div className="flex items-center gap-2 min-w-0">
             <img src="/Icons/Curate-logo.png" alt="logo" className="w-8 h-8" />
             <h1 className="text-[15px] truncate font-normal">
-              Hi {ProfileName || "Admin"} – Welcome to Admin Dashboard
+              Hi {ProfileName || "Admin"} – Welcome to Admin Dashboard...
             </h1>
            
 

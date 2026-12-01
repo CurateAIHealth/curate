@@ -192,7 +192,7 @@ if (!userId) {
         }
 
         if (!mounted) return;
-
+console.log("Dashboard Data:", dashboardData);
       dispatch(setUsers(dashboardData.registeredUsers ?? []));
 dispatch(setFullInfo(dashboardData.fullInfo ?? []));
 dispatch(SetDeploymentInfo(dashboardData.deployedLength ?? []));
@@ -215,6 +215,11 @@ dispatch(SetDeploymentInfo(dashboardData.deployedLength ?? []));
 setLoadingProgress(99);
 setLoadingMessage("Redirecting...");
 router.replace("/DashBoard");
+console.log("LANDING: Redirecting to Dashboard", {
+  userId,
+  month: ArgumentMonth,
+  deployedLength: dashboardData.deployedLength?.length,
+});
         return;
       }
 
@@ -248,7 +253,7 @@ setIsChecking(false);
     mounted = false;
     clearInterval(progressTimer);
   };
-}, [dispatch, router, ArgumentMonth]);
+}, [dispatch, router,]);
 
 const ViewContactInfo=()=>{
   const Contact_Container=document.getElementById("ContactInformation")
