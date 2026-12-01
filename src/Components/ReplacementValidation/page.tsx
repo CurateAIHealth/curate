@@ -1881,7 +1881,7 @@ const UpdateReplacement = async (
     const refreshResponse = await axios.post("/api/AdminPageInfo", {
       userId,
       Month: MonthInfo,
-      refreshType: ["registeredUsers", "deployment"],
+      refreshType: [ "fullInfo", "registeredUsers", "deployment"],
     });
     logStage(currentOperation, "http_response", { httpStatus: refreshResponse.status });
     const refreshedData = refreshResponse.data;
@@ -1889,6 +1889,13 @@ const UpdateReplacement = async (
     const deployedLength = refreshedData?.data?.deployedLength;
    
     dispatch(SetDeploymentInfo(deployedLength));
+     dispatch(
+            refreshedData.data.registeredUsers
+          )
+    
+           dispatch(
+            refreshedData.data.fullInfo
+          )
 
     // SUCCESS
     logStage("replacement submission", "success");
@@ -2516,7 +2523,7 @@ email || "");
       Manage {GetHCPFullName(UserFullInfo, hcaRegistrationNumber)} Status
     </option>
 
-    <option value="Active">🟢 Active</option>
+  
     <option value="Sick">🟡 Sick</option>
     <option value="Leave">🔵 Leave</option>
     <option value="Bench">🟣 Bench</option>
@@ -2965,11 +2972,25 @@ email || "");
             {ActionStatusMessage}
           </p>
         </div>
+       
         <img
                     src="/Icons/Curate-logoq.png"
                     alt="Curate Logo"
                     className="h-10"
                   />
+                   {replacementStatusType === "error" && (
+          <button
+            type="button"
+            onClick={() => {
+              SetActionStatusMessage("");
+              setReplacementStep(0);
+            }}
+            aria-label="Close replacement failure popup"
+            className="shrink-0 rounded-lg p-2 text-red-700 transition hover:bg-red-100"
+          >
+            <X size={20} />
+          </button>
+        )}
       </div>
 
       {/* Progress */}
