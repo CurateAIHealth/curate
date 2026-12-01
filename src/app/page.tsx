@@ -193,9 +193,9 @@ if (!userId) {
 
         if (!mounted) return;
 
-        dispatch(setUsers(dashboardData.registeredUsers));
-        dispatch(setFullInfo(dashboardData.fullInfo));
-        dispatch(SetDeploymentInfo(dashboardData.deployedLength));
+      dispatch(setUsers(dashboardData.registeredUsers ?? []));
+dispatch(setFullInfo(dashboardData.fullInfo ?? []));
+dispatch(SetDeploymentInfo(dashboardData.deployedLength ?? []));
         dispatch(UpdateUserFirstName(dashboardData.profile?.FirstName));
 
         clearInterval(progressTimer);
