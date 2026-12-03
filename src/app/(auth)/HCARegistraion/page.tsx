@@ -21,6 +21,7 @@ const DEFAULT_PROFILE_PIC = '/Icons/DefaultProfileIcon.png';
 const DEFAULT_DOCUMENT_ICON = '/Icons/DefaultDocumentIcon.png';
 
 export default function DoctorProfileForm() {
+  type WhatsAppVerificationStatus = "idle" | "pending" | "error";
   const [warningPopup, setWarningPopup] = useState('');
   const showWarningPopup = (message: string) => setWarningPopup(message);
   const [ProfileName, SetProfileName] = useState('');
@@ -214,7 +215,8 @@ const isValidIndianMobile = (value: string) => /^[6-9]\d{9}$/.test(value);
   HealthCertificate: '',
   Other: '',
 });
-
+const [verificationCode, setVerificationCode] = useState("");
+const [otpVerified, setOtpVerified] = useState(false);
 
   const [form, setForm] = useState<FormState>({
     firstName: '',
@@ -316,6 +318,47 @@ const isValidIndianMobile = (value: string) => /^[6-9]\d{9}$/.test(value);
     preferredWorkStates:[],
   
   });
+
+  const [whatsappVerificationStatus, setWhatsappVerificationStatus] = useState<WhatsAppVerificationStatus>("idle");
+  const [verificationReferenceCode, setVerificationReferenceCode] = useState("");
+  const [whatsappVerificationMessage, setWhatsappVerificationMessage] = useState("");
+
+  const initiateWhatsAppVerification = async () => {
+    if (!isValidIndianMobile(form.mobileNumber)) {
+      setWhatsappVerificationStatus("error");
+      setWhatsappVerificationMessage("Enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+
+    // Open synchronously so the browser does not block the new tab while the
+    // pending verification record is saved by the server.
+    const whatsappWindow = window.open( "_blank",);
+    setWhatsappVerificationStatus("idle");
+    setOtpVerified(false);
+    setWhatsappVerificationMessage("Preparing your WhatsApp message...");
+    const randomBytes = new Uint32Array(1);
+    window.crypto.getRandomValues(randomBytes);
+    const verificationCode = String(100000 + (randomBytes[0] % 900000));
+
+    try {
+      
+
+      const phone = form.mobileNumber;
+      alert(phone)
+      const message = `Hello Curate Health Care Team,\n\nI want to verify my mobile number for HCA registration.\n\nMy verification code is: ${verificationCode}\n\nRegistered number: ${form.mobileNumber}`;
+      const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+      if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
+      else window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+
+      setVerificationReferenceCode(verificationCode);
+      setWhatsappVerificationStatus("pending");
+      setWhatsappVerificationMessage("Awaiting manual verification. Send the prefilled WhatsApp message; an authorized administrator must confirm your number.");
+    } catch (error: any) {
+      whatsappWindow?.close();
+      setWhatsappVerificationStatus("error");
+      setWhatsappVerificationMessage(error?.response?.data?.message || error?.message || "Could not start manual verification. Please try again.");
+    }
+  };
 
   const [isuserIdAvailable, setisuserIdAvailable] = useState<any>(null)
 
@@ -465,7 +508,21 @@ useEffect(() => {
   };
 
 
+const verifyOTP = () => {
+  alert(verificationCode)
+  alert(verificationReferenceCode)
+  if (
+    
+    verificationCode.trim() === verificationReferenceCode
+  ) {
+    setOtpVerified(true);
+    setWhatsappVerificationMessage("OTP verified successfully!");
+    return;
+  }
 
+  setOtpVerified(false);
+  setWhatsappVerificationMessage("Invalid OTP. Please try again.");
+};
 
 
 
@@ -655,6 +712,27 @@ const HEIGHT_OPTIONS = Array.from(
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+      if (!otpVerified) {
+        showWarningPopup("Please verify HCP mobile number with the OTP before registering.");
+        return;
+      }
+    
+      if (!isValidIndianMobile(form.mobileNumber)) {
+        showWarningPopup("Enter a valid 10-digit Indian mobile number.");
+        return;
+      }
+      try {
+        const { data } = await axios.get("/api/whatsapp/manual-verification/status", {
+          params: { mobileNumber: form.mobileNumber },
+        });
+        if (data?.success !== true || data?.verified !== true) {
+          showWarningPopup("Your number is awaiting manual verification. An authorized administrator must confirm it before registration.");
+          return;
+        }
+      } catch {
+        showWarningPopup("Unable to confirm your verification status. Please try again later.");
+        return;
+      }
       const payment = Number(form.PaymentforStaff);
        SetUpdateingStatus(false);
 if (payment <= 0) {
@@ -1028,6 +1106,7 @@ setUpdatedStatusMessage(
       ReasonValue,
       CurrentUserType,
       isuserIdAvailable,
+      otpVerified,
       router,
     ]
   );
@@ -1111,6 +1190,24 @@ if (CurrentUserType === null) {
               autoFocus
               onClick={() => setWarningPopup('')}
               className="mt-5 rounded-lg bg-amber-600 px-5 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+            >
+              OK
+            </button>
+          </div>
+        </div>
+      )}
+      {whatsappVerificationMessage && whatsappVerificationMessage!=="Awaiting manual verification. Send the prefilled WhatsApp message; an authorized administrator must confirm your number." && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="whatsapp-verification-title">
+          <div className="w-full max-w-sm rounded-2xl border border-teal-200 bg-white p-6 shadow-2xl">
+            <h2 id="whatsapp-verification-title" className="mb-2 text-lg font-semibold text-teal-800">
+              WhatsApp Verification
+            </h2>
+            <p className="text-sm text-gray-700">{whatsappVerificationMessage}</p>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setWhatsappVerificationMessage("")}
+              className="mt-5 rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700"
             >
               OK
             </button>
@@ -1653,47 +1750,104 @@ form.HusbendContact!=="Not Available"&&
                   </a>
                 </div>
               </div>
+    <div className="w-full">
+  {otpVerified ? (
+    <div className="flex items-center gap-2 rounded-lg bg-green-50 p-3 text-green-700">
+      <span>✓</span>
+      <p className="font-medium">WhatsApp OTP Verified Successfully</p>
+    </div>
+  ) : whatsappVerificationStatus === "pending" ? (
+    <div
+      className="flex w-full flex-col gap-3 rounded-lg border border-gray-200 p-3"
+      key="otp-verification"
+    >
+      <p className="text-sm font-medium text-gray-700">
+        Enter the 6-digit OTP sent to your WhatsApp number.
+      </p>
 
-              <div className="flex flex-col gap-1 p-1 h-10">
+      <input
+        type="text"
+        name="verificationCode"
+        value={verificationCode}
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        placeholder="Enter 6-digit OTP"
+        onChange={(e) => {
+          setVerificationCode(
+            e.target.value.replace(/\D/g, "").slice(0, 6)
+          );
+          setOtpVerified(false);
+        }}
+        className="w-full rounded-lg border border-gray-300 p-3 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+      />
 
-                <input
-                  type="tel"
-                  name="mobileNumber"
-                  value={form?.mobileNumber ?? ""}
-                  inputMode="numeric"
-                  autoComplete="tel"
-                  maxLength={10}
-                  placeholder="Enter 10-digit mobile number"
-                  onChange={(e) => {
-                    const digitsOnly = e.target.value.replace(/\D/g, "");
+      <button
+        type="button"
+        onClick={verifyOTP}
+        disabled={verificationCode.length !== 6}
+        className="w-full rounded-lg bg-teal-600 px-4 py-3 font-medium text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Verify OTP
+      </button>
 
-               
-                    if (digitsOnly.length > 10) return;
+      <button
+        type="button"
+        onClick={() => {
+          setWhatsappVerificationStatus("idle");
+          setVerificationCode("");
+          setVerificationReferenceCode("");
+          setOtpVerified(false);
+        }}
+        className="self-start text-sm text-teal-700 underline"
+      >
+        Resend OTP
+      </button>
+    </div>
+  ) : (
+    <div
+      className="flex w-full flex-col gap-3 rounded-lg border border-gray-200 p-3"
+      key="mobile-verification"
+    >
+      <input
+        type="tel"
+        name="mobileNumber"
+        value={form.mobileNumber ?? ""}
+        inputMode="numeric"
+        autoComplete="tel"
+        maxLength={10}
+        placeholder="Enter 10-digit mobile number"
+        onChange={(e) => {
+          const digitsOnly = e.target.value
+            .replace(/\D/g, "")
+            .slice(0, 10);
 
-                    setForm((prev: any) => ({
-                      ...prev,
-                      mobileNumber: digitsOnly,
-                    }));
-                  }}
-                  className={`
-      input-field  p-1 h-11 rounded-lg transition-all  w-full
-      focus:outline-none focus:border-transparent
-      ${form.mobileNumber &&
-                      !isValidIndianMobile(form.mobileNumber)
-                      ? "border border-[#f87171] focus:ring-2 focus:ring-[#fca5a5]"
-                      : "border border-gray-300 focus:ring-2 focus:ring-blue-300"
-                    }
-    `}
-                  required
-                />
+          setForm((prev) => ({
+            ...prev,
+            mobileNumber: digitsOnly,
+          }));
 
-                {form.mobileNumber &&
-                  !isValidIndianMobile(form.mobileNumber) && (
-                    <p className="text-xs text-red-500 mt-1">
-                      Enter a valid 10-digit Indian mobile number.
-                    </p>
-                  )}
-              </div>
+          setWhatsappVerificationStatus("idle");
+          setVerificationReferenceCode("");
+          setVerificationCode("");
+          setOtpVerified(false);
+        }}
+        className="w-full rounded-lg border border-gray-300 p-3 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+        required
+      />
+
+      <button
+        type="button"
+        onClick={initiateWhatsAppVerification}
+        disabled={!isValidIndianMobile(form.mobileNumber)}
+        className="w-full rounded-lg bg-teal-600 px-4 py-3 font-medium text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Verify Contact Number
+      </button>
+    </div>
+  )}
+</div>
+
 
 
               <select name="languages"
