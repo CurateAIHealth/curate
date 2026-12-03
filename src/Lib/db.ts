@@ -1,25 +1,48 @@
 
-import { MongoClient } from "mongodb";
+
+
+
+import { MongoClient, type MongoClientOptions } from "mongodb";
 
 const uri = process.env.MONGODB_URI||"mongodb+srv://admin:KLWwnX3yKGrnPn4W@cluster0.pbueca9.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0" ;
-
-let client: MongoClient;
-let clientPromise: Promise<MongoClient>;
-
-declare global {
-  var _mongoClientPromise: Promise<MongoClient> | undefined;
-}
+;
 
 if (!uri) {
-  throw new Error("Please add your Mongo URI to .env.local or set MONGODB_URI");
+  throw new Error("MONGODB_URI is missing from environment variables");
 }
 
-client = new MongoClient(uri);
+const options: MongoClientOptions = {
+  maxPoolSize: 30,
+  minPoolSize: 0,
+  maxConnecting: 5,
+  serverSelectionTimeoutMS: 5000,
+  connectTimeoutMS: 10000,
+  waitQueueTimeoutMS: 10000,
+  retryWrites: true,
+};
 
-if (!global._mongoClientPromise) {
-  global._mongoClientPromise = client.connect();
+type MongoGlobal = typeof globalThis & {
+  _mongoClient?: MongoClient;
+  _mongoClientPromise?: Promise<MongoClient>;
+};
+
+const globalMongo = globalThis as MongoGlobal;
+
+const client =
+  globalMongo._mongoClient ?? new MongoClient(uri, options);
+
+if (!globalMongo._mongoClient) {
+  globalMongo._mongoClient = client;
 }
 
-clientPromise = global._mongoClientPromise;
+const clientPromise =
+  globalMongo._mongoClientPromise ??
+  client.connect().catch((error) => {
+    globalMongo._mongoClientPromise = undefined;
+    globalMongo._mongoClient = undefined;
+    throw error;
+  });
+
+globalMongo._mongoClientPromise = clientPromise;
 
 export default clientPromise;

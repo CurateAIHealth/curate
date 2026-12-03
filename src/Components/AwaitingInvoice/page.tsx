@@ -928,7 +928,7 @@ ServiceState:ExtendInfo.ServiceState
         </label>
         <input
           type="date"
-          min={new Date().toISOString().split("T")[0]}
+          // min={new Date().toISOString().split("T")[0]}
           value={selectedDate}
           onChange={(e) => {
               const value = e.target.value;
@@ -1147,7 +1147,7 @@ const isProfit = invoiceProfit >= 0;
           className="w-4 h-4 accent-green-600"
         />
         <span className="text-sm text-gray-700">
-          Update Service Charge
+          Update Per Day Service Charge
         </span>
       </div>
 
