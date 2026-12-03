@@ -1168,8 +1168,8 @@ const UpdatePopup = async (a: any) => {
                       <th className="px-2 py-2 w-[14%]">Designate</th>
                     )} */}
                           <th className="px-4 py-2 w-[10%]">Action</th>
-                            {UpdateduserType === "patient" &&
-                          <th className="px-4 py-2 text-center w-[10%]">PDR</th>}
+                            {/* {UpdateduserType === "patient" &&
+                          <th className="px-4 py-2 text-center w-[10%]">PDR</th>} */}
                             
                           {UpdateduserType === 'patient' && <th className="px-2 py-2 w-[10%]">Suitable HCP</th>}
                           {/* <th className="px-2 py-2 w-[10%]">Delete</th> */}
@@ -1873,7 +1873,7 @@ const UpdatePopup = async (a: any) => {
                                 </button>}
 
                             </td>
-                                 {UpdateduserType === 'patient' &&
+                                 {/* {UpdateduserType === 'patient' &&
                              <td className="px-2 py-2 text-center">
                         {user.ClientStatus==="Converted" ?
                         
@@ -1901,10 +1901,10 @@ Awaiting Conversion
 }
 
 
-                            </td>}
+                            </td>} */}
                             {UpdateduserType === 'patient' &&
                               <td className="md:px-8 md:py-2">
-{user?.PDRStatus==="Filled"&&user.ClientStatus==="Converted" ?<div className="relative group inline-block"> <button
+{user.ClientStatus==="Converted" ?<div className="relative group inline-block"> <button
                                   onClick={() => UpdateNavigattosuggetions(user.userId)}
                                   disabled={GetUserCurrentStatus(user.userId)}
                                   className={`flex  ${GetUserCurrentStatus(user.userId) ? "cursor-not-allowed" : "cursor-pointer"} items-center gap-2 w-full sm:w-auto justify-center  py-2
@@ -1921,7 +1921,7 @@ Awaiting Conversion
     </div>
   )}
                                 </div>: <p className="text-gray-700 text-center text-[10px]  w-[40px] opacity-50 cnot-allowedursor-">
-{user?.PDRStatus!=="Filled"? "Fill PDR to view": user.ClientStatus!=="Converted"?"Convert to view":"Not Available"}
+{ user.ClientStatus!=="Converted"?"Convert to view":"Not Available"}
 </p>}
                                
                               </td>}

@@ -88,8 +88,7 @@ const users =await  GetRegidterdUsersForMathing(currentClientUserId)
         const patient = users.filter(
           (u: any) =>
             u.userType === 'patient' &&
-            u.userId === currentClientUserId &&
-            u.patientHomeAssistance
+            u.userId === currentClientUserId 
         );
 
         const hcpList = fullInfo
