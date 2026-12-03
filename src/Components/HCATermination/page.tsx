@@ -1616,6 +1616,68 @@ EndDate
                     <Field label="Termination Time" type="time" value={terminationTime} onChange={setTerminationTime} />
                   </div>
                 </section>
+
+                <div className="w-full mt-2">
+                  <div className="flex items-center gap-2 mb-2 px-1">
+                
+                
+                  <div className="flex items-center gap-3">
+                  <span className="h-8 w-1 rounded-full bg-indigo-500" />
+                
+                  <span className="text-sm font-bold uppercase tracking-wider text-slate-700">
+                    Update Current HCP Status
+                  </span>
+                </div>
+                  </div>
+                
+                  <select
+                    className={`
+                      w-full
+                      appearance-none
+                      rounded-2xl
+                      border-2
+                      px-5
+                      py-4
+                      text-sm
+                      font-bold
+                      text-center
+                      cursor-pointer
+                      shadow-md
+                      transition-all
+                      duration-200
+                      outline-none
+                
+                      hover:shadow-lg
+                      hover:-translate-y-[1px]
+                
+                      ${
+                        UpdatedCareTakerStatus === "Active"
+                          ? "bg-emerald-50 border-emerald-400 text-emerald-800 focus:ring-4 focus:ring-emerald-100"
+                          : UpdatedCareTakerStatus === "Sick"
+                          ? "bg-amber-50 border-amber-400 text-amber-800 focus:ring-4 focus:ring-amber-100"
+                          : UpdatedCareTakerStatus === "Leave"
+                          ? "bg-blue-50 border-blue-400 text-blue-800 focus:ring-4 focus:ring-blue-100"
+                          : UpdatedCareTakerStatus === "Bench"
+                          ? "bg-purple-50 border-purple-400 text-purple-800 focus:ring-4 focus:ring-purple-100"
+                          : UpdatedCareTakerStatus === "Terminated"
+                          ? "bg-red-50 border-red-400 text-red-800 focus:ring-4 focus:ring-red-100"
+                          : "bg-gradient-to-r from-indigo-50 via-white to-indigo-50 border-indigo-400 text-indigo-700 focus:ring-4 focus:ring-indigo-100"
+                      }
+                    `}
+                    value={UpdatedCareTakerStatus || ""}
+                    onChange={(e) => setUpdatedCareTakerStatus(e.target.value)}
+                  >
+                    <option value="">
+                      Manage {GetHCPFullName(UserFullInfo, hcaId)} Status
+                    </option>
+                
+                  
+                    <option value="Sick">🟡 Sick</option>
+                    <option value="Leave">🔵 Leave</option>
+                    <option value="Bench">🟣 Bench</option>
+                    <option value="Terminated">🔴 Terminated</option>
+                  </select>
+                </div>
                 <section><SectionTitle title="OTP Verification" icon={<KeyRound size={17} />} /><p className="mb-3 text-xs text-slate-500">Verified {otpVerifiedCount} of 2 required OTPs.</p><div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                     <OTPCard title="Client OTP" 
                     name={clientName} 
