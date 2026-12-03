@@ -8,7 +8,7 @@ let cachedRegisterdUsers: any[] = [];
 import { DeleteDeployMent, GetAllUsersData, GetInvoiceLength, GetUserInformation, InsertDeployment, InserTerminationData, PostInvoiceFromDeployment, PostReason, UpdateHCAnstatus, updateServicePrice, UpdateUserContactVerificationstatus, UpdateUserCurrentstatusInHCPView } from "@/Lib/user.action";
 import { SetDeploymentInfo, setUsers, UpdateMonthFilter, UpdateSubHeading, UpdateYearFilter } from "@/Redux/action";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 
 import { LoadingData } from "../Loading/page";
@@ -59,7 +59,9 @@ const    AwaitingInvoice=({
        const TimeStamp=useSelector((state:any)=>state.TimeStampInfo)
          const [selectedDate, setSelectedDate] = useState("");
          const [selectedEndDate, setSelectedEndDate] = useState("");
-    
+    const [isExtending, setIsExtending] = useState(false);
+const extendRequestLock = useRef(false);
+const isExtendingRef = useRef(false);
     // useEffect(() => {
     //   let mounted = true;
     
@@ -129,25 +131,25 @@ const    AwaitingInvoice=({
     //   };
     // }, [ActionStatusMessage]);
 
-    useEffect(() => {
+    // useEffect(() => {
 
-           if(loggedInEmail===""){
-        router.push("/DashBoard")
-      }
-      if (!selectedDate) {
-        setLastDateOfMonth("");
-        return;
-      }
+    //        if(loggedInEmail===""){
+    //     router.push("/DashBoard")
+    //   }
+    //   if (!selectedDate) {
+    //     setLastDateOfMonth("");
+    //     return;
+    //   }
     
-      const d = new Date(selectedDate);
-      const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    //   const d = new Date(selectedDate);
+    //   const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0);
     
-      const yyyy = lastDay.getFullYear();
-      const mm = String(lastDay.getMonth() + 1).padStart(2, "0");
-      const dd = String(lastDay.getDate()).padStart(2, "0");
+    //   const yyyy = lastDay.getFullYear();
+    //   const mm = String(lastDay.getMonth() + 1).padStart(2, "0");
+    //   const dd = String(lastDay.getDate()).padStart(2, "0");
     
-      setLastDateOfMonth(`${yyyy}-${mm}-${dd}`);
-    }, [selectedDate]);
+    //   setLastDateOfMonth(`${yyyy}-${mm}-${dd}`);
+    // }, [selectedDate]);
    const GetTeamNumber = (A: any) => {
     if (!RegisterdUsers?.length || !A) return "Not Entered";
 
@@ -556,166 +558,154 @@ const confirmDelete = async (selectedReason: string) => {
   }
 };
 
+
+
+
 const ExtendTimeSheet = async () => {
+  if (isExtendingRef.current) return;
+
+  isExtendingRef.current = true;
+
+  const runStep = async <T,>(
+    message: string,
+    stepName: string,
+    callback: () => Promise<T>
+  ): Promise<T> => {
+    SetActionStatusMessage(message);
+
+    const timerName = `ExtendTimeSheet - ${stepName}`;
+    console.time(timerName);
+
+    try {
+      return await callback();
+    } finally {
+      console.timeEnd(timerName);
+    }
+  };
+
   try {
-    SetActionStatusMessage("Please Wait Working On Service Extention");
+    SetActionStatusMessage("Validating service information...");
 
-    if (!ExtendInfo?.Client_Id) {
-      throw new Error("Invalid client information");
+    // 1. Validate input
+    if (!ExtendInfo?.Client_Id || !ExtendInfo?.HCA_Id) {
+      throw new Error("Invalid client or caretaker information");
     }
 
-    const GetInfo = await GetUserInformation(ExtendInfo.Client_Id);
-
-    const startDateObj = new Date(selectedDate);
-    const endDateObj = new Date(selectedEndDate);
-
-    const StarteDate = startDateObj.toLocaleDateString("en-IN");
-    const LastDate = endDateObj.toLocaleDateString("en-IN");
-
-    const currentMonth = `${startDateObj.getFullYear()}-${startDateObj.getMonth() + 1}`;
-
-    const CareTakerCharges = serviceCharge || GetInfo?.serviceCharges;
-   const invoiceList:any=await GetInvoiceLength()
-    // Update service price if provided
-    if (serviceCharge) {
-      await updateServicePrice(ExtendInfo.Client_Id, serviceCharge);
+    if (!selectedDate || !selectedEndDate) {
+      throw new Error("Please select service dates");
     }
 
-    const attendance = [
-      {
-        dateKey: new Date(selectedDate).toISOString().split("T")[0],
-        AttendenceDate: new Date(selectedDate),
-        HCPAttendence: true,
-        AdminAttendece: true,
-        UpdatedBy: loggedInEmail || "Unknown",
+    const startDate = new Date(`${selectedDate}T00:00:00`);
+    const endDate = new Date(`${selectedEndDate}T00:00:00`);
 
-      },
-    ];
+    if (
+      Number.isNaN(startDate.getTime()) ||
+      Number.isNaN(endDate.getTime()) ||
+      endDate < startDate
+    ) {
+      throw new Error("Please select valid service dates");
+    }
 
-    
+    if (
+      serviceCharge !== undefined &&
+      serviceCharge !== null &&
+      serviceCharge !== "" &&
+      (!Number.isFinite(Number(serviceCharge)) ||
+        Number(serviceCharge) <= 0)
+    ) {
+      throw new Error("Please enter a valid service charge");
+    }
 
-    const ClientAttendece = [
-      {
-        AttendenceDate:  new Date(selectedDate).getDate(),
-        AttendeceStatus: "Present",
-        UpdatedBy: loggedInEmail || "Unknown",
-      },
-    ];
-
-   
-    const deploymentRes = await InsertDeployment(
-      StarteDate,
-      LastDate,
-      "Active",
-      ExtendInfo.Address,
-      ExtendInfo.contact,
-      ExtendInfo.name,
-      ExtendInfo.PatientName,
-      ExtendInfo.Patient_PhoneNumber,
-      ExtendInfo.RreferralName,
-      ExtendInfo.HCA_Id,
-      ExtendInfo.Client_Id,
-      ExtendInfo.HCA_Name,
-      ExtendInfo.HCAContact,
-      "Google",
-      "Not Provided",
-      "PP",
-      "21000",
-      "700",
-      "1800",
-      CareTakerCharges,
-      currentMonth,
-      attendance,
-      TimeStamp,
-      "",
-      ExtendInfo.Type,
-      CareTakerCharges,
-      ClientAttendece,
-      ExtendInfo.ServiceState,
-      {}
+    // 2. Call the transactional API
+    const response = await runStep(
+      "Creating deployment and generating invoice...",
+      "ExtendTimeSheet API",
+      async () => {
+        return axios.post("/api/ExtendTimeSheet", {
+          ExtendInfo,
+          selectedDate,
+          selectedEndDate,
+          serviceCharge,
+          loggedInEmail: loggedInEmail || "Unknown",
+          TimeStamp,
+          SearchMonth,
+          SearchYear,
+        });
+      }
     );
 
-    const UpdatedData = {
-      userId: ExtendInfo.Client_Id,
-      HCA_Id: ExtendInfo.HCA_Id,
-      HCA_Name: ExtendInfo.HCA_Name,
-      serviceLocation: ExtendInfo.Address,
-      FirstName: ExtendInfo.name,
-      patientName: ExtendInfo.PatientName,
-      ContactNumber: ExtendInfo.contact,
-      Email: ExtendInfo.email,
-     serviceCharges:GetPatientName(ExtendInfo.Client_Id)?.MonthlyServiceCharge || CareTakerCharges,
-      MonthlyPayment:GetPatientName(ExtendInfo.Client_Id)?.MonthlyServiceCharge ?true:false,
-      RegistrationFee: 0,
-        
-ServiceState:ExtendInfo.ServiceState
-    };
-
-   const invoiceNo = `#INV_${(invoiceList??0) + 1}_${SearchMonth}_${SearchYear}`;
-    const CompliteInvoiceInfo = await PostInvoiceFromDeployment(
-      UpdatedData,
-      0,
-     invoiceNo,
-      StarteDate,
-      LastDate
-    );
-   if (!CompliteInvoiceInfo?.success) {
- 
-         SetActionStatusMessage( CompliteInvoiceInfo?.message || "Invoice generation failed")
-      
-    }
-    if (CompliteInvoiceInfo?.success) {
-      SetActionStatusMessage(CompliteInvoiceInfo.message);
-    }
-
-
-    
-
-
-      if (!deploymentRes?.success) {
- 
-         SetActionStatusMessage( deploymentRes?.message || "Service Extention failed")
-      
-    }
-
-    if (deploymentRes?.success) {
-
-      SetActionStatusMessage("Your Done,Fetching Updated Data........");
-          const userId =
-        localStorage.getItem("UserId");
-
-      const { data } = await axios.post(
-        "/api/AdminPageInfo",
-        {
-          userId,
-          refreshType: 
-             ["registeredUsers", "deployment"]
-            
-        }
+    const result = response.data;
+console.log("ExtendTimeSheet API response:", result);
+    if (!result?.success) {
+      throw new Error(
+        result?.message || "Service extension failed"
       );
-
-   
-
-      dispatch(setUsers(
-        data.data.registeredUsers
-      ))
-      
-            dispatch(SetDeploymentInfo(  data.data.deployedLength));
-      SetActionStatusMessage("Service Successfully Extended");
-
-      setTimeout(() => {
-        setshowExtendPopup(false);
-        setSelectedDate("");
-        SetActionStatusMessage("");
-      }, 2000);
     }
+
+    // 3. Refresh Redux data only after transaction succeeds
+    SetActionStatusMessage(
+      "Service extended. Successfully "
+    );
+
+    // const userId = localStorage.getItem("UserId");
+
+    // if (!userId) {
+    //   throw new Error(
+    //     "Service was extended successfully, but user ID is missing for data refresh."
+    //   );
+    // }
+
+    // const { data } = await runStep(
+    //   "Refreshing application data...",
+    //   "AdminPageInfo",
+    //   () =>
+    //     axios.post("/api/AdminPageInfo", {
+    //       userId,
+    //       refreshType: ["registeredUsers", "deployment"],
+    //     })
+    // );
+
+    // if (!data?.success && !data?.data) {
+    //   throw new Error(
+    //     "Service was extended, but application data refresh failed."
+    //   );
+    // }
+
+    // // 4. Update Redux
+    // dispatch(setUsers(data.data.registeredUsers));
+
+    // dispatch(
+    //   SetDeploymentInfo(data.data.deployedLength)
+    // );
+
+    // SetActionStatusMessage(
+    //   result.message || "Service Successfully Extended"
+    // );
+
   } catch (error: any) {
     console.error("ExtendTimeSheet Error:", error);
-    SetActionStatusMessage(
-      error?.message || "Something went wrong while extending timesheet"
-    );
+
+    const status = error?.response?.status;
+    const message =
+      error?.response?.data?.message ||
+      error?.message ||
+      "Something went wrong while extending timesheet";
+
+    if (status === 409) {
+      SetActionStatusMessage(
+        "This deployment already exists."
+      );
+    } else {
+      SetActionStatusMessage(message);
+    }
+
+  } finally {
+    isExtendingRef.current = false;
   }
 };
+
+
+
       if (isChecking) {
         return (
       <LoadingData/>
@@ -1178,6 +1168,7 @@ const isProfit = invoiceProfit >= 0;
         </button>
         <button
           onClick={ExtendTimeSheet}
+            disabled={isExtending}
           className="px-5 py-2 rounded-full bg-[#16a34a] text-white hover:bg-[#15803d]"
         >
      Prepare Draft Invoice

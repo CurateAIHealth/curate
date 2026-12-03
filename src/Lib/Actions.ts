@@ -207,6 +207,12 @@ export const getDueDaysStatus = (targetDate: any) => {
   if (diffDays === 0) return 0;               
   return `Extention Overdue by ${Math.abs(diffDays)} day`;
 };
+export const formatIndianDate = (date:any) => {
+  const d = new Date(date);
+
+  return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+};
+
 
 export const numberToWords=(num: any)=> {
   if (num === 0) return "zero";
