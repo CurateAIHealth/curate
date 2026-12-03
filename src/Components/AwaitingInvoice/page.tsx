@@ -6,7 +6,7 @@ let cachedTermination: any[] = [];
 let cachedRegisterdUsers: any[] = [];
 
 import { DeleteDeployMent, GetAllUsersData, GetInvoiceLength, GetUserInformation, InsertDeployment, InserTerminationData, PostInvoiceFromDeployment, PostReason, UpdateHCAnstatus, updateServicePrice, UpdateUserContactVerificationstatus, UpdateUserCurrentstatusInHCPView } from "@/Lib/user.action";
-import { setUsers, UpdateMonthFilter, UpdateSubHeading, UpdateYearFilter } from "@/Redux/action";
+import { SetDeploymentInfo, setUsers, UpdateMonthFilter, UpdateSubHeading, UpdateYearFilter } from "@/Redux/action";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -689,7 +689,7 @@ ServiceState:ExtendInfo.ServiceState
         {
           userId,
           refreshType: 
-            "registeredUsers",
+             ["registeredUsers", "deployment"]
             
         }
       );
@@ -699,6 +699,8 @@ ServiceState:ExtendInfo.ServiceState
       dispatch(setUsers(
         data.data.registeredUsers
       ))
+      
+            dispatch(SetDeploymentInfo(  data.data.deployedLength));
       SetActionStatusMessage("Service Successfully Extended");
 
       setTimeout(() => {
