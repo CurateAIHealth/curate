@@ -206,9 +206,7 @@ const [replacementStatusType, setReplacementStatusType] =
 const replacementSteps = [
   "Validate replacement details",
   "Verify logged-in user",
-  "Update replacement reason",
-  "Update HCP statuses",
-  "Save replacement information",
+  "Process replacement transaction",
   "Refresh dashboard data",
 ];
   const [leavingMode, setLeavingMode] = useState<LeavingMode>("");
@@ -1639,12 +1637,14 @@ AdminUI?.scrollIntoView({behavior:'smooth'})
 
 
    
+
 const UpdateReplacement = async (
   Available_HCP: any,
   Exsting_HCP: any
 ) => {
-  // A ref closes the gap before React applies the state update.
+  // Prevent duplicate submissions
   if (replacementSubmissionLock.current || replacementNeedsReview) return;
+
   replacementSubmissionLock.current = true;
 
   setIsReplacementUpdating(true);
@@ -1664,26 +1664,40 @@ const UpdateReplacement = async (
   };
 
   let currentOperation = "validation";
-  let databaseChangesStarted = false;
-  const logStage = (operation: string, outcome: string, details: Record<string, unknown> = {}) => {
-    // Never include user data, OTP values, credentials, or request payloads.
+
+  const logStage = (
+    operation: string,
+    outcome: string,
+    details: Record<string, unknown> = {}
+  ) => {
     console.info("[HCAReplacement]", {
       operation,
       outcome,
       ...details,
     });
   };
+
   const getHttpStatus = (error: any) =>
-    typeof error?.response?.status === "number" ? error.response.status : undefined;
+    typeof error?.response?.status === "number"
+      ? error.response.status
+      : undefined;
 
   try {
     // STEP 1: Validate replacement details
     currentOperation = "validate replacement details";
-    updateProgress(1, "Step 1/6: Validating replacement details...");
+
+    updateProgress(
+      1,
+      "Step 1/4: Validating replacement details..."
+    );
 
     if (!validateBeforeSubmit()) {
       logStage(currentOperation, "validation_failed");
-      showError("Please correct the highlighted replacement details before submitting.");
+
+      showError(
+        "Please correct the highlighted replacement details before submitting."
+      );
+
       return;
     }
 
@@ -1694,6 +1708,7 @@ const UpdateReplacement = async (
 
       setShowReassignmentPopUp(false);
       setShowCareTakerPriceUpdate(true);
+
       return;
     }
 
@@ -1702,18 +1717,28 @@ const UpdateReplacement = async (
       !Exsting_HCP?.HCA_Id ||
       String(Available_HCP.userId) === String(Exsting_HCP.HCA_Id)
     ) {
-      showError("Invalid HCP information. Please select the HCPs again.");
+      showError(
+        "Invalid HCP information. Please select the HCPs again."
+      );
+
       return;
     }
 
     if (!selectedCase?.Client_Id) {
-      showError("Client information is missing. Please reopen the replacement.");
+      showError(
+        "Client information is missing. Please reopen the replacement."
+      );
+
       return;
     }
 
     // STEP 2: Verify logged-in user
     currentOperation = "verify logged-in user";
-    updateProgress(2, "Step 2/6: Verifying logged-in user...");
+
+    updateProgress(
+      2,
+      "Step 2/4: Verifying logged-in user..."
+    );
 
     const localValue = window.localStorage.getItem("UserId");
 
@@ -1723,101 +1748,30 @@ const UpdateReplacement = async (
     }
 
     let Sign_in_UserInfo: any;
+
     try {
       Sign_in_UserInfo = await GetUserInformation(localValue.trim());
-      logStage(currentOperation, Sign_in_UserInfo ? "success" : "empty_response");
-    } catch (error: any) {
-      logStage(currentOperation, "failed", { httpStatus: getHttpStatus(error) });
-      throw error;
-    }
 
-    if (!Sign_in_UserInfo || typeof Sign_in_UserInfo !== "object") {
-      showError("Unable to fetch user details. Please try again.");
-      return;
-    }
-
-    // STEP 3: Update replacement reason
-    currentOperation = "update replacement reason";
-    updateProgress(3, "Step 3/6: Updating replacement reason...");
-
-    let postReasonRes: any;
-    try {
-      postReasonRes = await UpdateReason(
-        Available_HCP.userId,
-        Exsting_HCP.HCA_Id,
-        selectedReason,
-        otherReason,
-        endDate,
-        endTime
+      logStage(
+        currentOperation,
+        Sign_in_UserInfo ? "success" : "empty_response"
       );
     } catch (error: any) {
-      logStage(currentOperation, "failed", { httpStatus: getHttpStatus(error) });
+      logStage(currentOperation, "failed", {
+        httpStatus: getHttpStatus(error),
+      });
+
       throw error;
     }
-    logStage(currentOperation, postReasonRes?.success ? "success" : "rejected");
 
-    if (!postReasonRes?.success) {
+    if (
+      !Sign_in_UserInfo ||
+      typeof Sign_in_UserInfo !== "object"
+    ) {
       showError(
-        postReasonRes?.message ||
-          "Failed to update replacement reason."
+        "Unable to fetch user details. Please try again."
       );
-      return;
-    }
-    databaseChangesStarted = true;
 
-    // STEP 4: Update existing HCP status
-    currentOperation = "update existing HCP status";
-    updateProgress(
-      4,
-      "Step 4/6: Updating existing HCP status..."
-    );
-
-    let ExistingHCPStatusUpdate: any;
-    try {
-      ExistingHCPStatusUpdate = await UpdateUserCurrentstatusInHCPView(
-        Exsting_HCP.HCA_Id,
-        UpdatedCareTakerStatus?.trim() || "Bench",
-        loggedInEmail
-      );
-    } catch (error: any) {
-      logStage(currentOperation, "failed", { httpStatus: getHttpStatus(error) });
-      throw error;
-    }
-    logStage(currentOperation, ExistingHCPStatusUpdate?.success ? "success" : "rejected");
-
-    if (!ExistingHCPStatusUpdate?.success) {
-      setReplacementNeedsReview(true);
-      showError(
-        `${ExistingHCPStatusUpdate?.message || "Failed to update the existing HCP status."} Earlier replacement data may already have changed. Do not retry; contact an administrator to reconcile it.`
-      );
-      return;
-    }
-
-    // STEP 4 continued: Update available HCP status
-    currentOperation = "activate replacement HCP";
-    updateProgress(
-      4,
-      "Step 4/6: Activating the replacement HCP..."
-    );
-
-    let AvailableHCPStatusUpdate: any;
-    try {
-      AvailableHCPStatusUpdate = await UpdateUserCurrentstatusInHCPView(
-        Available_HCP.userId,
-        "Active",
-        loggedInEmail
-      );
-    } catch (error: any) {
-      logStage(currentOperation, "failed", { httpStatus: getHttpStatus(error) });
-      throw error;
-    }
-    logStage(currentOperation, AvailableHCPStatusUpdate?.success ? "success" : "rejected");
-
-    if (!AvailableHCPStatusUpdate?.success) {
-      setReplacementNeedsReview(true);
-      showError(
-        `${AvailableHCPStatusUpdate?.message || "Failed to activate the replacement HCP."} Earlier HCP updates may already have succeeded. Do not retry; contact an administrator to reconcile them.`
-      );
       return;
     }
 
@@ -1833,86 +1787,135 @@ const UpdateReplacement = async (
       checkDone,
     };
 
-    const TimeStampData = `${Sign_in_UserInfo?.FirstName || ""} ${
+    const TimeStampData = `${
+      Sign_in_UserInfo?.FirstName || ""
+    } ${
       Sign_in_UserInfo?.LastName || ""
     }, Email: ${Sign_in_UserInfo?.Email || ""}`;
 
-    // STEP 5: Save replacement information
-    currentOperation = "save replacement information";
+    // STEP 3: Execute complete MongoDB transaction
+    currentOperation = "complete replacement transaction";
+
     updateProgress(
-      5,
-      "Step 5/6: Saving replacement information..."
+      3,
+      "Step 3/4: Processing replacement transaction..."
     );
 
-    let UpdateReplacmentInfo: any;
-    try {
-      UpdateReplacmentInfo = await UpdateReplacmentData(
+    const replacementResponse = await axios.post(
+      "/api/UpdateReplacement",
+      {
         Available_HCP,
         Exsting_HCP,
-        TimeStampData,
-        endDate,
-        endTime,
-        selectedCase.Client_Id,
-        selectedCase.Month,
-        selectedCase.name,
-        selectedCase.HCA_Name,
-        selectedCase.StartDate,
-        otp,
-        ImpReplacementInformation
-      );
-    } catch (error: any) {
-      logStage(currentOperation, "failed", { httpStatus: getHttpStatus(error) });
-      throw error;
-    }
-    logStage(currentOperation, UpdateReplacmentInfo?.success ? "success" : "rejected");
 
-    if (!UpdateReplacmentInfo?.success) {
-      if (databaseChangesStarted) setReplacementNeedsReview(true);
-      showError(
-        `${UpdateReplacmentInfo?.message || "Failed to save replacement information."}${databaseChangesStarted ? " Earlier HCP updates may already have succeeded. Do not retry; contact an administrator to reconcile them." : ""}`
-      );
-      return;
-    }
+        // Replacement audit information
+        UpdatedBy: TimeStampData,
 
-    // STEP 6: Refresh dashboard data
-    currentOperation = "refresh dashboard data";
-    updateProgress(
-      6,
-      "Step 6/6: Replacement saved. Refreshing dashboard data..."
+        // HCP status history audit information
+        StatusUpdatedBy: loggedInEmail,
+
+        // Replacement date and time
+        ReplacementDate: endDate,
+        ReplacementTime: endTime,
+
+        // Client and deployment information
+        ImpClientId: selectedCase.Client_Id,
+        ImpMonth: selectedCase.Month,
+        ImpClientName: selectedCase.name,
+        ImpStartDate: selectedCase.StartDate,
+
+        // OTP verification information
+        OTPValidationInfo: otp,
+
+        // Replacement form information
+        ImpReplacementInformation,
+
+        // Replacement reason
+        selectedReason,
+        otherReason,
+
+        // Existing HCP status
+        ExistingHCPUpdatedStatus:
+          UpdatedCareTakerStatus?.trim() || "Bench",
+      }
     );
 
-    const userId = window.localStorage.getItem("UserId")?.trim();
-    const MonthInfo = `${SearchYear}-${SearchMonth}`;
-    if (!userId) {
-      logStage(currentOperation, "skipped_missing_session");
-      setReplacementStatusType("error");
-      SetActionStatusMessage("Replacement was saved, but dashboard refresh failed because your session is missing. Please sign in again and refresh the dashboard.");
+    const UpdateReplacmentInfo = replacementResponse.data;
+
+    logStage(
+      currentOperation,
+      UpdateReplacmentInfo?.success ? "success" : "failed",
+      {
+        httpStatus: replacementResponse.status,
+      }
+    );
+
+    if (!UpdateReplacmentInfo?.success) {
+      showError(
+        UpdateReplacmentInfo?.message ||
+          "Replacement transaction failed."
+      );
+
       return;
     }
 
-    const refreshResponse = await axios.post("/api/AdminPageInfo", {
-      userId,
-      Month: MonthInfo,
-      refreshType: [ "registeredUsers", "deployment"],
+    // Transaction successfully committed
+    // STEP 4: Refresh dashboard data
+    currentOperation = "refresh dashboard data";
+
+    updateProgress(
+      4,
+      "Step 4/4: Replacement saved. Refreshing dashboard data..."
+    );
+
+    const userId = window.localStorage
+      .getItem("UserId")
+      ?.trim();
+
+    if (!userId) {
+      logStage(currentOperation, "skipped_missing_session");
+
+      setReplacementStatusType("error");
+
+      SetActionStatusMessage(
+        "Replacement was saved successfully, but dashboard refresh failed. Please refresh manually."
+      );
+
+      return;
+    }
+
+    const MonthInfo = `${SearchYear}-${SearchMonth}`;
+
+    const refreshResponse = await axios.post(
+      "/api/AdminPageInfo",
+      {
+        userId,
+        Month: MonthInfo,
+        refreshType: ["registeredUsers", "deployment"],
+      }
+    );
+
+    logStage(currentOperation, "success", {
+      httpStatus: refreshResponse.status,
     });
-    logStage(currentOperation, "http_response", { httpStatus: refreshResponse.status });
+
     const refreshedData = refreshResponse.data;
-  
-    const deployedLength = refreshedData?.data?.deployedLength;
 
     console.log("Refreshed Data:", refreshedData);
-   
+
+    const deployedLength =
+      refreshedData?.data?.deployedLength;
+
     dispatch(SetDeploymentInfo(deployedLength));
-     dispatch(setUsers(refreshedData.data.registeredUsers)
-            
-          )
-    
-         
+
+    dispatch(
+      setUsers(refreshedData?.data?.registeredUsers)
+    );
 
     // SUCCESS
     logStage("replacement submission", "success");
+
     setReplacementStatusType("success");
-    setReplacementStep(6);
+    setReplacementStep(4);
 
     SetActionStatusMessage(
       "Replacement completed successfully! Dashboard data has been refreshed."
@@ -1921,24 +1924,38 @@ const UpdateReplacement = async (
     setTimeout(() => {
       onShowChange(false);
     }, 800);
+
   } catch (err: any) {
     const httpStatus = getHttpStatus(err);
-    logStage(currentOperation, "failed", { httpStatus });
+
+    logStage(currentOperation, "failed", {
+      httpStatus,
+    });
+
     if (currentOperation === "refresh dashboard data") {
+      // Transaction already committed.
+      // Do not ask the user to submit replacement again.
       setReplacementStatusType("error");
-      SetActionStatusMessage("Replacement was saved successfully, but the dashboard refresh failed. Refresh the dashboard manually; do not resubmit the replacement.");
+
+      SetActionStatusMessage(
+        "Replacement was saved successfully, but dashboard refresh failed. Refresh the dashboard manually; do not resubmit the replacement."
+      );
     } else {
-      if (databaseChangesStarted) setReplacementNeedsReview(true);
-      const message = err?.response?.data?.message || err?.message;
+      const message =
+        err?.response?.data?.message || err?.message;
+
       showError(
-        `${message || `Failed during ${currentOperation}.`}${databaseChangesStarted ? " Earlier database updates may already have succeeded. Do not retry; contact an administrator to reconcile them." : ""}`
+        message ||
+          "Replacement transaction failed. No changes were committed."
       );
     }
+
   } finally {
     replacementSubmissionLock.current = false;
     setIsReplacementUpdating(false);
   }
 };
+
 
  const GetHCPGender = (A: any) => {
     if (!UserFullInfo?.length || !A) return "Not Entered";
