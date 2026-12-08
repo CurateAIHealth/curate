@@ -721,18 +721,18 @@ const HEIGHT_OPTIONS = Array.from(
         showWarningPopup("Enter a valid 10-digit Indian mobile number.");
         return;
       }
-      try {
-        const { data } = await axios.get("/api/whatsapp/manual-verification/status", {
-          params: { mobileNumber: form.mobileNumber },
-        });
-        if (data?.success !== true || data?.verified !== true) {
-          showWarningPopup("Your number is awaiting manual verification. An authorized administrator must confirm it before registration.");
-          return;
-        }
-      } catch {
-        showWarningPopup("Unable to confirm your verification status. Please try again later.");
-        return;
-      }
+      // try {
+      //   const { data } = await axios.get("/api/whatsapp/manual-verification/status", {
+      //     params: { mobileNumber: form.mobileNumber },
+      //   });
+      //   if (data?.success !== true || data?.verified !== true) {
+      //     showWarningPopup("Your number is awaiting manual verification. An authorized administrator must confirm it before registration.");
+      //     return;
+      //   }
+      // } catch {
+      //   showWarningPopup("Unable to confirm your verification status. Please try again later.");
+      //   return;
+      // }
       const payment = Number(form.PaymentforStaff);
        SetUpdateingStatus(false);
 if (payment <= 0) {

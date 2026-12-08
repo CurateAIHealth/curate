@@ -35,7 +35,7 @@ export default async function handler(
     ImpReplacementInformation,
     ExistingHCPUpdatedStatus,
   } = req.body ?? {};
-
+console.log("Received replacement request:", req.body);
   if (
     !Available_HCP?.userId ||
     !Exsting_HCP?.HCA_Id ||
@@ -331,11 +331,14 @@ export default async function handler(
         // 8. Update existing invoice.
         const invoiceUpdate =
           await invoiceCollection.updateOne(
-            {
-              HCA_Id: Exsting_HCP.HCA_Id,
-              ClienId: ImpClientId,
-              SeriviceStartDate: ImpStartDate,
-            },
+          {
+  $or: [
+    { HCA_Id: Exsting_HCP.HCA_Id },
+    { HCAId: Exsting_HCP.HCA_Id },
+  ],
+  ClienId: ImpClientId,
+  SeriviceStartDate: ImpStartDate,
+},
             {
               $set: {
                 HCA_Id: Available_HCP.userId,
