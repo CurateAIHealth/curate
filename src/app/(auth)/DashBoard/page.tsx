@@ -33,6 +33,7 @@ import {
   BookOpen,
   Phone,
   CalendarDays,
+  UserCog,
 } from "lucide-react";
 import { v4 as uuidv4 } from 'uuid';
 
@@ -429,6 +430,12 @@ useEffect(() => {
         count: 0,
         icon: UserCheck,
         bg: "bg-green-500",
+      },
+      {
+        name: "StaffManagement",
+        count: 0,
+        icon: UserCog,
+        bg: "bg-teal-500",
       },
       
      
@@ -950,6 +957,7 @@ const pageRoutes: Record<string, string> = {
   "Training And Knowledge": "/Training",
   OTPValidation:"/OTPValidation",
   "Staff Attendece":"/StaffAttendece"
+  ,StaffManagement: "/StaffManagement"
  
 };
 
