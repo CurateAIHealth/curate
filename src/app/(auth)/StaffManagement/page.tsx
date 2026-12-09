@@ -1,11 +1,13 @@
 
 "use client";
 
+import { useRouter } from "next/navigation";
 import React, {
   useDeferredValue,
-  useMemo,
+  useEffect,
   useState,
 } from "react";
+import axios from "axios";
 
 type Staff = {
   id: string;
@@ -13,11 +15,45 @@ type Staff = {
   name: string;
   email: string;
   phone: string;
+  state: string;
   department: string;
   designation: string;
   joiningDate: string;
   status: "Active" | "Frozen";
+  accessTabs: {
+    general: string[];
+    accounting: string[];
+  };
 };
+
+const GENERAL_TABS = [
+  "Call Enquiry",
+  "Deployment",
+  "Staff Attendance",
+  "Staff Management",
+  "Accounts",
+  "HCP List",
+  "Communication",
+  "OTP Validation",
+  "Pending PDR",
+  "HCP Missing Document",
+  "Registration",
+  "Notifications",
+  "Quality",
+  "Company Policy",
+  "Training and Knowledge",
+];
+
+const ACCOUNTING_TABS = [
+  "Timesheet",
+  "Revenue Analytics",
+  "HCA Payment",
+  "Client Payment",
+  "Staff Payment",
+  "Invoices",
+  "Modify Invoice",
+  "Pending Refunds",
+];
 
 const departments = [
   "Development",
@@ -37,141 +73,428 @@ const designations = [
   "Coordinator",
 ];
 
-const generateTestData = (): Staff[] =>
-  Array.from({ length: 10000 }, (_, i) => ({
-    id: `staff-${i + 1}`,
-    employeeId: `EMP${String(i + 1).padStart(5, "0")}`,
-    name: `Employee ${i + 1}`,
-    email: `employee${i + 1}@curate.com`,
-    phone: `98765${String(i).padStart(5, "0")}`,
-    department: departments[i % departments.length],
-    designation: designations[i % designations.length],
-    joiningDate: "2025-01-01",
-    status: i % 6 === 0 ? "Frozen" : "Active",
-  }));
+const indianStates = [
+  { name: "Andhra Pradesh", capital: "Amaravati" },
+  { name: "Arunachal Pradesh", capital: "Itanagar" },
+  { name: "Assam", capital: "Dispur" },
+  { name: "Bihar", capital: "Patna" },
+  { name: "Chhattisgarh", capital: "Raipur" },
+  { name: "Goa", capital: "Panaji" },
+  { name: "Gujarat", capital: "Gandhinagar" },
+  { name: "Haryana", capital: "Chandigarh" },
+  { name: "Himachal Pradesh", capital: "Shimla" },
+  { name: "Jharkhand", capital: "Ranchi" },
+  { name: "Karnataka", capital: "Bengaluru" },
+  { name: "Kerala", capital: "Thiruvananthapuram" },
+  { name: "Madhya Pradesh", capital: "Bhopal" },
+  { name: "Maharashtra", capital: "Mumbai" },
+  { name: "Manipur", capital: "Imphal" },
+  { name: "Meghalaya", capital: "Shillong" },
+  { name: "Mizoram", capital: "Aizawl" },
+  { name: "Nagaland", capital: "Kohima" },
+  { name: "Odisha", capital: "Bhubaneswar" },
+  { name: "Punjab", capital: "Chandigarh" },
+  { name: "Rajasthan", capital: "Jaipur" },
+  { name: "Sikkim", capital: "Gangtok" },
+  { name: "Tamil Nadu", capital: "Chennai" },
+  { name: "Telangana", capital: "Hyderabad" },
+  { name: "Tripura", capital: "Agartala" },
+  { name: "Uttar Pradesh", capital: "Lucknow" },
+  { name: "Uttarakhand", capital: "Dehradun" },
+  { name: "West Bengal", capital: "Kolkata" },
+];
 
 const PAGE_SIZE = 20;
 
 export default function StaffManagement() {
-  const [staff, setStaff] = useState<Staff[]>(generateTestData);
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [statusUpdatingId, setStatusUpdatingId] =
+  useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [cursorByPage, setCursorByPage] = useState<Record<number, string | undefined>>({ 1: undefined });
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [filter, setFilter] = useState("All");
+  const [stateFilter, setStateFilter] = useState("All");
   const [page, setPage] = useState(1);
-
+const [statistics, setStatistics] = useState({
+  totalEmployees: 0,
+  activeEmployees: 0,
+  frozenEmployees: 0,
+  testEmployees: 0,
+  realEmployees: 0,
+  stateCounts: [] as { state: string; count: number }[],
+  departmentCounts: [] as { department: string; count: number }[],
+});
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Staff | null>(null);
-
+  const [activeAccessCategory, setActiveAccessCategory] = useState<"general" | "accounting">("general");
+const router = useRouter();
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const passwordRequirements = [
+    { label: "At least 8 characters", test: (value: string) => value.length >= 8 },
+    { label: "An uppercase letter", test: (value: string) => /[A-Z]/.test(value) },
+    { label: "A lowercase letter", test: (value: string) => /[a-z]/.test(value) },
+    { label: "A number", test: (value: string) => /\d/.test(value) },
+    { label: "A special character", test: (value: string) => /[^A-Za-z0-9]/.test(value) },
+  ];
   const emptyForm = {
     name: "",
     email: "",
     phone: "",
-    department: "Development",
-    designation: "Software Developer",
+    state: "",
+    department: "",
+    designation: " ",
     joiningDate: new Date().toISOString().slice(0, 10),
+    accessTabs: {
+      general: [] as string[],
+      accounting: [] as string[],
+    },
   };
 
   const [form, setForm] = useState(emptyForm);
 
-  const filteredStaff = useMemo(() => {
-    const term = deferredSearch.toLowerCase().trim();
+  useEffect(() => {
+    const nativeAlert = window.alert.bind(window);
 
-    return staff.filter((person) => {
-      const matchesSearch =
-        !term ||
-        person.name.toLowerCase().includes(term) ||
-        person.employeeId.toLowerCase().includes(term) ||
-        person.email.toLowerCase().includes(term) ||
-        person.phone.includes(term);
+    window.alert = (message?: unknown) => {
+      document.querySelector("[data-staff-popup]")?.remove();
 
-      const matchesStatus =
-        filter === "All" || person.status === filter;
+      const overlay = document.createElement("div");
+      overlay.dataset.staffPopup = "true";
+      overlay.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.5)";
 
-      return matchesSearch && matchesStatus;
-    });
-  }, [staff, deferredSearch, filter]);
+      const popup = document.createElement("div");
+      popup.style.cssText = "width:100%;max-width:420px;border-radius:16px;background:#fff;color:#111827;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.25)";
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredStaff.length / PAGE_SIZE)
-  );
+      const title = document.createElement("h2");
+      title.textContent = "Staff Management";
+      title.style.cssText = "margin:0 0 10px;font-size:18px;font-weight:700";
 
-  const currentPage = Math.min(page, totalPages);
+      const text = document.createElement("p");
+      text.textContent = String(message ?? "");
+      text.style.cssText = "margin:0;color:#4b5563;font-size:14px;line-height:1.5;white-space:pre-wrap";
 
-  const visibleStaff = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE;
-    return filteredStaff.slice(start, start + PAGE_SIZE);
-  }, [filteredStaff, currentPage]);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "OK";
+      button.style.cssText = "display:block;margin:20px 0 0 auto;border:0;border-radius:8px;background:#2563eb;color:#fff;padding:10px 18px;font-size:14px;font-weight:700;cursor:pointer";
 
-  const activeCount = staff.filter(
-    (s) => s.status === "Active"
-  ).length;
+      const closePopup = () => overlay.remove();
+      button.addEventListener("click", closePopup);
+      overlay.addEventListener("click", (event) => {
+        if (event.target === overlay) closePopup();
+      });
 
-  const frozenCount = staff.length - activeCount;
+      popup.append(title, text, button);
+      overlay.appendChild(popup);
+      document.body.appendChild(overlay);
+      button.focus();
+    };
+
+    return () => {
+      window.alert = nativeAlert;
+      document.querySelector("[data-staff-popup]")?.remove();
+    };
+  }, []);
+useEffect(() => {
+  const fetchStatistics = async () => {
+    try {
+      const response = await axios.get("/api/staff/stats");
+
+      if (response.data?.success) {
+        setStatistics(response.data.data);
+      }
+    } catch (error) {
+      console.error("STAFF_STATS_FETCH_ERROR:", error);
+    }
+  };
+
+  fetchStatistics();
+}, [refreshKey]);
+  // Fetch only the requested page. Search and filters are applied in MongoDB.
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const fetchStaff = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await axios.get("/api/staff/list", {
+          params: {
+            limit: PAGE_SIZE,
+            search: deferredSearch.trim() || undefined,
+            status: filter,
+            state: stateFilter,
+            cursor: cursorByPage[page],
+          },
+          signal: controller.signal,
+        });
+
+        const rows = (response.data?.data ?? []).map((item: any): Staff => ({
+          id: item.id ?? item._id?.toString(),
+          employeeId: item.employeeId ?? item.EmployeeId ?? "",
+          name: item.name ?? item.Name ?? "",
+          email: item.email ?? item.Email ?? "",
+          phone: item.phone ?? item.Phone ?? "",
+          state: item.state ?? item.State ?? "",
+          department: item.department ?? item.Department ?? "",
+          designation: item.designation ?? item.Designation ?? "",
+          joiningDate: item.joiningDate
+            ? new Date(item.joiningDate).toISOString().slice(0, 10)
+            : item.JoiningDate
+              ? new Date(item.JoiningDate).toISOString().slice(0, 10)
+              : "",
+          status: item.status ?? item.Status ?? "Active",
+          accessTabs: {
+            general: item.accessTabs?.general ?? [],
+            accounting: item.accessTabs?.accounting ?? [],
+          },
+        }));
+
+        setStaff(rows);
+        setHasMore(Boolean(response.data?.pagination?.hasMore));
+        setNextCursor(response.data?.pagination?.nextCursor ?? null);
+      } catch (err) {
+        if (!axios.isCancel(err)) {
+          console.error("STAFF_FETCH_ERROR:", err);
+          setError(
+            axios.isAxiosError(err)
+              ? err.response?.data?.message || "Unable to load employees."
+              : "Unable to load employees."
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    };
+
+    fetchStaff();
+    return () => controller.abort();
+  }, [deferredSearch, filter, stateFilter, page, cursorByPage, refreshKey]);
+
+  const activeCount = statistics.activeEmployees;
+const frozenCount = statistics.frozenEmployees;
+  const stateCounts = staff.reduce<Record<string, number>>((counts, person) => {
+    const state = person.state.trim();
+    if (state) counts[state] = (counts[state] ?? 0) + 1;
+    return counts;
+  }, {});
+
+
 
   const openRegister = () => {
     setEditing(null);
     setForm(emptyForm);
+    setPassword("");
+    setConfirmPassword("");
+    setActiveAccessCategory("general");
     setShowForm(true);
   };
 
-  const openEdit = (person: Staff) => {
+  const openEdit = async (person: Staff) => {
     setEditing(person);
     setForm({
       name: person.name,
       email: person.email,
       phone: person.phone,
+      state: person.state,
       department: person.department,
       designation: person.designation,
       joiningDate: person.joiningDate,
+      accessTabs: {
+        general: person.accessTabs?.general ?? [],
+        accounting: person.accessTabs?.accounting ?? [],
+      },
     });
+    setActiveAccessCategory("general");
+    setPassword("");
+    setConfirmPassword("");
     setShowForm(true);
+
+    // Fetch the latest saved record before editing.
+    try {
+      const response = await axios.get(`/api/staff/${person.id}`);
+      const employee = response.data?.data;
+      if (!employee) return;
+
+      const rawDate = employee.joiningDate ?? employee.JoiningDate;
+      const parsedDate = rawDate ? new Date(rawDate) : null;
+
+      setForm({
+        name: employee.name ?? employee.Name ?? "",
+        email: employee.email ?? employee.Email ?? "",
+        phone: employee.phone ?? employee.Phone ?? "",
+        state: employee.state ?? employee.State ?? "",
+        department: employee.department ?? employee.Department ?? "",
+        designation: employee.designation ?? employee.Designation ?? "",
+        joiningDate:
+          parsedDate && !Number.isNaN(parsedDate.getTime())
+            ? parsedDate.toISOString().slice(0, 10)
+            : "",
+        accessTabs: {
+          general: employee.accessTabs?.general ?? [],
+          accounting: employee.accessTabs?.accounting ?? [],
+        },
+      });
+    } catch (err) {
+      console.error("STAFF_DETAIL_FETCH_ERROR:", err);
+      alert(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || "Unable to load the latest employee details."
+          : "Unable to load the latest employee details."
+      );
+    }
   };
 
-  const saveStaff = (e: React.FormEvent) => {
+  const toggleTabAccess = (category: "general" | "accounting", tab: string) => {
+    setForm((previous) => {
+      const current = previous.accessTabs[category];
+      const updated = current.includes(tab)
+        ? current.filter((item) => item !== tab)
+        : [...current, tab];
+
+      return {
+        ...previous,
+        accessTabs: {
+          ...previous.accessTabs,
+          [category]: updated,
+        },
+      };
+    });
+  };
+
+  const saveStaff = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (editing) {
-      setStaff((previous) =>
-        previous.map((s) =>
-          s.id === editing.id
-            ? { ...s, ...form }
-            : s
-        )
-      );
-    } else {
-      const newStaff: Staff = {
-        id: crypto.randomUUID(),
-        employeeId: `EMP${Date.now()}`,
-        ...form,
-        status: "Active",
-      };
-
-      setStaff((previous) => [
-        newStaff,
-        ...previous,
-      ]);
-      setPage(1);
+    if (!form.name.trim() || !form.email.trim() || !form.phone.trim()) {
+      alert("Please complete all required employee details.");
+      return;
     }
 
-    setShowForm(false);
+    if (!editing) {
+      if (!passwordRequirements.every(({ test }) => test(password))) {
+        alert("Please meet all password requirements.");
+        return;
+      }
+      if (password !== confirmPassword) {
+        alert("Passwords do not match.");
+        return;
+      }
+    }
+
+    setSaving(true);
+
+    try {
+      if (editing) {
+        const payload = {
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+          phone: form.phone.trim(),
+          state: form.state,
+          department: form.department.trim(),
+          designation: form.designation.trim(),
+          joiningDate: form.joiningDate,
+          accessTabs: form.accessTabs,
+        };
+
+        const response = await axios.put(`/api/staff/${editing.id}`, payload);
+
+        if (!response.data?.success) {
+          throw new Error(response.data?.message || "Unable to update employee.");
+        }
+
+        alert(response.data.message || "Employee updated successfully.");
+      } else {
+        const response = await axios.post("/api/staff/register", {
+          ...form,
+          name: form.name.trim(),
+          email: form.email.trim().toLowerCase(),
+          phone: form.phone.trim(),
+          department: form.department.trim(),
+          designation: form.designation.trim(),
+          password,
+          confirmPassword,
+        });
+
+        if (!response.data?.success) {
+          throw new Error(response.data?.message || "Registration failed.");
+        }
+
+        alert(response.data.message || "Employee registered successfully.");
+      }
+
+      setShowForm(false);
+      setEditing(null);
+      setPassword("");
+      setConfirmPassword("");
+      setForm(emptyForm);
+      setRefreshKey((value) => value + 1);
+    } catch (err) {
+      const message = axios.isAxiosError(err)
+        ? err.response?.data?.message ||
+          (editing ? "Unable to update employee." : "Unable to register employee.")
+        : err instanceof Error
+          ? err.message
+          : editing
+            ? "Unable to update employee."
+            : "Unable to register employee.";
+
+      alert(message);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const toggleStatus = (id: string) => {
+ 
+const toggleStatus = async (person: Staff) => {
+  const newStatus: "Active" | "Frozen" =
+    person.status === "Active" ? "Frozen" : "Active";
+
+  try {
+    setStatusUpdatingId(person.id);
+
+    const response = await axios.patch(
+      `/api/staff/${person.id}/status`,
+      { status: newStatus }
+    );
+
+    if (!response.data?.success) {
+      throw new Error(
+        response.data?.message || "Unable to update status."
+      );
+    }
+
+    // Update the current page immediately.
     setStaff((previous) =>
-      previous.map((person) =>
-        person.id === id
-          ? {
-              ...person,
-              status:
-                person.status === "Active"
-                  ? "Frozen"
-                  : "Active",
-            }
-          : person
+      previous.map((item) =>
+        item.id === person.id
+          ? { ...item, status: newStatus }
+          : item
       )
     );
-  };
+ setRefreshKey((value) => value + 1);
+    alert(response.data.message);
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message || "Unable to update employee status."
+      : error instanceof Error
+        ? error.message
+        : "Unable to update employee status.";
+
+    alert(message);
+  } finally {
+    setStatusUpdatingId(null);
+  }
+};
+
 
   const inputClass =
     "w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-blue-500";
@@ -196,29 +519,38 @@ export default function StaffManagement() {
           </div>
         </div>
 
+<div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
         <button
           onClick={openRegister}
           className="rounded-lg bg-blue-600 px-5 py-3 text-white text-sm font-semibold hover:bg-blue-700"
         >
           + Register New Staff
         </button>
+           <button
+               onClick={() =>router.push("/DashBoard")}
+              className="flex cursor-pointer items-center gap-2 w-full sm:w-auto justify-center px-4 py-2 bg-gradient-to-br from-[#00A9A5] to-[#005f61] hover:from-[#01cfc7] hover:to-[#00403e] text-white rounded-xl font-semibold shadow-lg transition-all duration-150"
+            >
+              DashBoard
+            </button>
+            </div>
       </div>
 
       {/* Statistics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          {
-            label: "Total Employees",
-            value: staff.length,
-          },
-          {
-            label: "Active Employees",
-            value: activeCount,
-          },
-          {
-            label: "Frozen Employees",
-            value: frozenCount,
-          },
+           {
+    label: "Total Employees",
+    value: statistics.totalEmployees,
+  },
+  {
+    label: "Active Employees",
+    value: statistics.activeEmployees,
+  },
+  {
+    label: "Frozen Employees",
+    value: statistics.frozenEmployees,
+  },
+         
         ].map((item) => (
           <div
             key={item.label}
@@ -241,6 +573,7 @@ export default function StaffManagement() {
           onChange={(e) => {
             setSearch(e.target.value);
             setPage(1);
+            setCursorByPage({ 1: undefined });
           }}
           placeholder="Search name, employee ID, email..."
           className={inputClass}
@@ -251,12 +584,30 @@ export default function StaffManagement() {
           onChange={(e) => {
             setFilter(e.target.value);
             setPage(1);
+            setCursorByPage({ 1: undefined });
           }}
           className={inputClass}
         >
           <option value="All">All Employees</option>
           <option value="Active">Active</option>
           <option value="Frozen">Frozen</option>
+        </select>
+
+        <select
+          value={stateFilter}
+          onChange={(e) => {
+            setStateFilter(e.target.value);
+            setPage(1);
+            setCursorByPage({ 1: undefined });
+          }}
+          className={inputClass}
+        >
+          <option value="All">All States</option>
+          {indianStates.map((state) => (
+            <option key={state.name} value={state.name}>
+              {state.name}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -284,7 +635,7 @@ export default function StaffManagement() {
           </thead>
 
           <tbody>
-            {visibleStaff.map((person) => (
+            {staff.map((person) => (
               <tr
                 key={person.id}
                 className="border-t border-gray-200 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900"
@@ -331,30 +682,37 @@ export default function StaffManagement() {
                       Edit
                     </button>
 
-                    <button
-                      onClick={() => toggleStatus(person.id)}
-                      className={`rounded-md px-3 py-1.5 text-xs font-semibold text-white ${
-                        person.status === "Active"
-                          ? "bg-red-600 hover:bg-red-700"
-                          : "bg-green-600 hover:bg-green-700"
-                      }`}
-                    >
-                      {person.status === "Active"
-                        ? "Freeze"
-                        : "Activate"}
-                    </button>
+               <button
+  onClick={() => toggleStatus(person)}
+  disabled={statusUpdatingId === person.id}
+  className={`rounded-md px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50 ${
+    person.status === "Active"
+      ? "bg-red-600 hover:bg-red-700"
+      : "bg-green-600 hover:bg-green-700"
+  }`}
+>
+  {statusUpdatingId === person.id
+    ? "Updating..."
+    : person.status === "Active"
+      ? "Freeze"
+      : "Activate"}
+</button>
                   </div>
                 </td>
               </tr>
             ))}
 
-            {visibleStaff.length === 0 && (
+            {loading && (
+              <tr><td colSpan={6} className="p-10 text-center text-gray-500">Loading employees...</td></tr>
+            )}
+
+            {!loading && staff.length === 0 && (
               <tr>
                 <td
                   colSpan={6}
                   className="p-10 text-center text-gray-500"
                 >
-                  No employees found.
+                  {error || "No employees found."}
                 </td>
               </tr>
             )}
@@ -362,45 +720,32 @@ export default function StaffManagement() {
         </table>
       </div>
 
-      {/* Pagination */}
+      {/* Cursor Pagination */}
       <div className="flex flex-wrap justify-between items-center gap-3">
         <p className="text-sm text-gray-500">
-          Showing{" "}
-          {filteredStaff.length === 0
-            ? 0
-            : (currentPage - 1) * PAGE_SIZE + 1}
-          {" - "}
-          {Math.min(
-            currentPage * PAGE_SIZE,
-            filteredStaff.length
-          )}{" "}
-          of {filteredStaff.length.toLocaleString("en-IN")}
+          Showing {staff.length ? (page - 1) * PAGE_SIZE + 1 : 0}
+          {staff.length ? ` - ${(page - 1) * PAGE_SIZE + staff.length}` : ""}
+          {" · Page "}{page}
         </p>
 
         <div className="flex gap-2">
           <button
-            disabled={currentPage === 1}
-            onClick={() =>
-              setPage((p) => Math.max(1, p - 1))
-            }
+            disabled={page === 1 || loading}
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
             className="rounded-lg border px-4 py-2 text-sm disabled:opacity-40"
-          >
-            Previous
-          </button>
+          >Previous</button>
 
-          <span className="px-3 py-2 text-sm">
-            {currentPage} / {totalPages}
-          </span>
+          <span className="px-3 py-2 text-sm">{page}</span>
 
           <button
-            disabled={currentPage >= totalPages}
-            onClick={() =>
-              setPage((p) => Math.min(totalPages, p + 1))
-            }
+            disabled={!hasMore || loading || !nextCursor}
+            onClick={() => {
+              if (!nextCursor) return;
+              setCursorByPage((previous) => ({ ...previous, [page + 1]: nextCursor }));
+              setPage((current) => current + 1);
+            }}
             className="rounded-lg border px-4 py-2 text-sm disabled:opacity-40"
-          >
-            Next
-          </button>
+          >Next</button>
         </div>
       </div>
 
@@ -470,6 +815,8 @@ export default function StaffManagement() {
                 />
               </div>
 
+             
+
               <div>
                 <label className="text-sm block mb-1">
                   Email *
@@ -524,9 +871,36 @@ export default function StaffManagement() {
 
               <div>
                 <label className="text-sm block mb-1">
-                  Department *
+                  State *
                 </label>
                 <select
+                  required
+                  value={form.state}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      state: e.target.value,
+                    })
+                  }
+                  className={inputClass}
+                >
+                  <option value="" disabled>
+                    Select a state
+                  </option>
+                  {indianStates.map((state) => (
+                    <option key={state.name} value={state.name}>
+                      {state.name} — {state.capital}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-sm block mb-1">
+                  Department *
+                </label>
+                <input
+                  required
                   value={form.department}
                   onChange={(e) =>
                     setForm({
@@ -535,18 +909,16 @@ export default function StaffManagement() {
                     })
                   }
                   className={inputClass}
-                >
-                  {departments.map((d) => (
-                    <option key={d}>{d}</option>
-                  ))}
-                </select>
+                  placeholder="Enter department"
+                />
               </div>
 
               <div>
                 <label className="text-sm block mb-1">
                   Designation *
                 </label>
-                <select
+                <input
+                  required
                   value={form.designation}
                   onChange={(e) =>
                     setForm({
@@ -555,11 +927,8 @@ export default function StaffManagement() {
                     })
                   }
                   className={inputClass}
-                >
-                  {designations.map((d) => (
-                    <option key={d}>{d}</option>
-                  ))}
-                </select>
+                  placeholder="Enter designation"
+                />
               </div>
 
               <div>
@@ -579,8 +948,121 @@ export default function StaffManagement() {
                   className={inputClass}
                 />
               </div>
+               {!editing && <div>
+                <label className="text-sm block mb-1">Password *</label>
+                <input
+                  required
+                  type="password"
+                  autoComplete={editing ? "new-password" : "new-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={inputClass}
+                  placeholder="Create a strong password"
+                />
+                
+              </div>}
+
+              {!editing && <div>
+                <label className="text-sm block mb-1">Confirm Password *</label>
+                <input
+                  required
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className={inputClass}
+                  placeholder="Re-enter password"
+                />
+                {confirmPassword && password !== confirmPassword && (
+                  <p className="mt-1 text-xs text-red-600">Passwords do not match.</p>
+                )}
+              </div>}
             </div>
 
+            {/* Employee Tab Access Permissions */}
+            <section className="space-y-3 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
+              <div>
+                <h3 className="text-sm font-semibold">Employee Tab Access</h3>
+                <p className="text-xs text-gray-500 mt-1">
+                  Select which dashboard modules this employee can access.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveAccessCategory("general")}
+                  className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                    activeAccessCategory === "general"
+                      ? "bg-blue-600 text-white"
+                      : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                  }`}
+                >
+                  General Tabs ({form.accessTabs.general.length}/{GENERAL_TABS.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveAccessCategory("accounting")}
+                  className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                    activeAccessCategory === "accounting"
+                      ? "bg-blue-600 text-white"
+                      : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                  }`}
+                >
+                  Accounting Tabs ({form.accessTabs.accounting.length}/{ACCOUNTING_TABS.length})
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {(activeAccessCategory === "general" ? GENERAL_TABS : ACCOUNTING_TABS).map((tab) => {
+                  const category = activeAccessCategory;
+                  const checked = form.accessTabs[category].includes(tab);
+
+                  return (
+                    <label
+                      key={tab}
+                      className="flex items-center gap-3 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2.5 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleTabAccess(category, tab)}
+                        className="h-4 w-4 accent-blue-600"
+                      />
+                      <span>{tab}</span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 dark:border-gray-700 pt-3">
+                <p className="text-xs text-gray-500">
+                  Selected: {form.accessTabs.general.length + form.accessTabs.accounting.length} of {GENERAL_TABS.length + ACCOUNTING_TABS.length} modules
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((previous) => ({
+                      ...previous,
+                      accessTabs: { general: [], accounting: [] },
+                    }))
+                  }
+                  className="text-xs font-semibold text-red-600 hover:text-red-700"
+                >
+                  Clear all permissions
+                </button>
+              </div>
+            </section>
+
+{!editing && (
+              <ul className="mt-2 space-y-1 text-xs">
+                  {passwordRequirements.map(({ label, test }) => (
+                    <li key={label} className={test(password) ? "text-green-600" : "text-gray-500"}>
+                      {test(password) ? "✓" : "•"} {label}
+                    </li>
+                  ))}
+                </ul>
+              )}
             <div className="flex justify-end gap-3 pt-3">
               <button
                 type="button"
@@ -592,9 +1074,10 @@ export default function StaffManagement() {
 
               <button
                 type="submit"
-                className="rounded-lg bg-blue-600 px-5 py-2.5 text-white font-semibold"
+                disabled={saving}
+                className="rounded-lg bg-blue-600 px-5 py-2.5 text-white font-semibold disabled:opacity-50"
               >
-                {editing ? "Save Changes" : "Register Staff"}
+                {saving ? "Saving..." : editing ? "Save Changes" : "Register Staff"}
               </button>
             </div>
           </form>

@@ -19,6 +19,39 @@ import { getDaysInMonth } from '@/Lib/Actions';
 
 const DEFAULT_PROFILE_PIC = '/Icons/DefaultProfileIcon.png';
 const DEFAULT_DOCUMENT_ICON = '/Icons/DefaultDocumentIcon.png';
+const POPULAR_CITIES_BY_STATE: Record<string, string[]> = {
+  "Andhra Pradesh": ["Visakhapatnam", "Vijayawada", "Guntur", "Tirupati", "Nellore"],
+  "Arunachal Pradesh": ["Itanagar", "Tawang", "Pasighat", "Naharlagun"],
+  Assam: ["Guwahati", "Dibrugarh", "Silchar", "Jorhat", "Tezpur"],
+  Bihar: ["Patna", "Gaya", "Bhagalpur", "Muzaffarpur", "Darbhanga"],
+  Chhattisgarh: ["Raipur", "Bilaspur", "Durg", "Bhilai", "Korba"],
+  Goa: ["Panaji", "Margao", "Vasco da Gama", "Mapusa"],
+  Gujarat: ["Ahmedabad", "Surat", "Vadodara", "Rajkot", "Bhavnagar"],
+  Haryana: ["Gurugram", "Faridabad", "Panipat", "Ambala", "Hisar"],
+  "Himachal Pradesh": ["Shimla", "Dharamshala", "Manali", "Solan", "Mandi"],
+  Jharkhand: ["Ranchi", "Jamshedpur", "Dhanbad", "Bokaro", "Deoghar"],
+  Karnataka: ["Bengaluru", "Mysuru", "Mangaluru", "Hubballi", "Belagavi"],
+  Kerala: ["Thiruvananthapuram", "Kochi", "Kozhikode", "Thrissur", "Kollam"],
+  "Madhya Pradesh": ["Indore", "Bhopal", "Jabalpur", "Gwalior", "Ujjain"],
+  Maharashtra: ["Mumbai", "Pune", "Nagpur", "Nashik", "Thane"],
+  Manipur: ["Imphal", "Thoubal", "Bishnupur", "Churachandpur"],
+  Meghalaya: ["Shillong", "Tura", "Jowai", "Nongstoin"],
+  Mizoram: ["Aizawl", "Lunglei", "Champhai", "Serchhip"],
+  Nagaland: ["Kohima", "Dimapur", "Mokokchung", "Tuensang"],
+  Odisha: ["Bhubaneswar", "Cuttack", "Rourkela", "Sambalpur", "Puri"],
+  Punjab: ["Ludhiana", "Amritsar", "Jalandhar", "Patiala", "Mohali"],
+  Rajasthan: ["Jaipur", "Jodhpur", "Udaipur", "Kota", "Ajmer"],
+  Sikkim: ["Gangtok", "Namchi", "Gyalshing", "Mangan"],
+  "Tamil Nadu": ["Chennai", "Coimbatore", "Madurai", "Tiruchirappalli", "Salem"],
+  Telangana: ["Hyderabad", "Warangal", "Karimnagar", "Nizamabad", "Khammam"],
+  Tripura: ["Agartala", "Udaipur", "Dharmanagar", "Kailashahar"],
+  "Uttar Pradesh": ["Lucknow", "Kanpur", "Varanasi", "Agra", "Prayagraj"],
+  Uttarakhand: ["Dehradun", "Haridwar", "Rishikesh", "Haldwani", "Roorkee"],
+  "West Bengal": ["Kolkata", "Howrah", "Siliguri", "Durgapur", "Asansol"],
+  Delhi: ["New Delhi", "Delhi"],
+  "Jammu and Kashmir": ["Srinagar", "Jammu", "Anantnag", "Baramulla"],
+  Ladakh: ["Leh", "Kargil"],
+};
 
 export default function DoctorProfileForm() {
   type WhatsAppVerificationStatus = "idle" | "pending" | "error";
@@ -1341,7 +1374,7 @@ if (CurrentUserType === null) {
                   required
                 /> */}
 
-              <input
+              {/* <input
                 type="text"
                 name="surname"
                 value={form.surname || ''}
@@ -1358,7 +1391,7 @@ if (CurrentUserType === null) {
     transition-all
   "
 
-              />
+              /> */}
 
               <input
                 type="text"
@@ -2263,11 +2296,12 @@ form.HusbendContact!=="Not Available"&&
                 Select City
               </option>
 
-              {IndianCapitalCities.map((city) => (
+              {(POPULAR_CITIES_BY_STATE[form.PermanentState] || IndianCapitalCities).map((city) => (
                 <option key={city} value={city}>
                   {city}
                 </option>
               ))}
+              <option value="Other">Other</option>
             </select>
 
             {OtherPermanentCity && <input
@@ -2289,7 +2323,11 @@ form.HusbendContact!=="Not Available"&&
             <select
               name="PermanentState"
               value={form.PermanentState || ""}
-              onChange={handleChange}
+              onChange={(e) => {
+                const value = e.target.value;
+                setForm((prev) => ({ ...prev, PermanentState: value, PermanentCity: "" }));
+                setOtherPermanentCity(false);
+              }}
               className="
     input-field
     border border-gray-300
@@ -2404,18 +2442,23 @@ form.HusbendContact!=="Not Available"&&
                 Select City
               </option>
 
-              {IndianCapitalCities.map((city) => (
+              {(POPULAR_CITIES_BY_STATE[form.CurrentState] || IndianCapitalCities).map((city) => (
                 <option key={city} value={city}>
                   {city}
                 </option>
               ))}
+              <option value="Other">Other</option>
             </select>
 
             {OtherCurrentCity && <input
               type="text"
               name="CurrentCity"
               value={form.CurrentCity || ''}
-              onChange={handleChange}
+              onChange={(e) => {
+                const value = e.target.value;
+                setForm((prev) => ({ ...prev, CurrentState: value, CurrentCity: "" }));
+                setOtherCurrentCity(false);
+              }}
               placeholder="City (Current)"
               className="input-field border border-gray-300 p-3 h-8 rounded-lg w-full focus:ring-2 focus:ring-blue-300 focus:border-transparent transition-all"
 
