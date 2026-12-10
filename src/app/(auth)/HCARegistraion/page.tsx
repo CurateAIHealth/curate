@@ -767,7 +767,7 @@ const HEIGHT_OPTIONS = Array.from(
       //   return;
       // }
       const payment = Number(form.PaymentforStaff);
-       SetUpdateingStatus(false);
+       
 if (payment <= 0) {
   showWarningPopup("Payment for staff must be greater than 0.");
   return;
