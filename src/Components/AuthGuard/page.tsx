@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 const PUBLIC_ROUTES = new Set([
   "/",
   "/sign-in",
+  "/forgot-password",
+  "/UpdatePassword",
 ]);
 
 export default function AuthGuard({

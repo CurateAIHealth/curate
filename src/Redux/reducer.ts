@@ -305,7 +305,21 @@ case "CurrentLoginUser":
         return state
     }
 }
+export const AuthenticatedUser = (
+  state: any = null,
+  action: any
+) => {
+  switch (action.type) {
+    case "SetAuthenticatedUser":
+      return action.payload;
 
+    case "ClearAuthenticatedUser":
+      return null;
+
+    default:
+      return state;
+  }
+};
 export const RefreshState = (state: any = "", action: any) => {
     switch (action.type) {
         case "Refresh":

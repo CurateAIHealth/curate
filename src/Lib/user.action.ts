@@ -212,7 +212,116 @@ export const GetUserIdwithEmail = async (Mail: string) => {
     return null;
   }
 };
+import bcrypt from "bcryptjs";
 
+
+export const SignIn= async (SignInfor: {
+  Name: string;
+  Password: string;
+}) => {
+  try {
+    const identifier = SignInfor.Name.trim();
+
+    if (!identifier || !SignInfor.Password) {
+      return {
+        success: false,
+        message: "Enter your email/employee ID and password.",
+      };
+    }
+
+    const cluster = await clientPromise;
+    const db = cluster.db("CurateInformation");
+
+    // 1. Existing Registration users
+    const emailHash = hashValue(identifier);
+    const passwordHash = hashValue(SignInfor.Password);
+
+    const user: any = await db.collection("Registration").findOne(
+      {
+        emailHash,
+        Password: passwordHash,
+      },
+      {
+        projection: {
+          userId: 1,
+          Email: 1,
+          EmailVerification: 1,
+          FirstName: 1,
+        },
+      }
+    );
+
+    if (user) {
+      if (!user.EmailVerification) {
+        return {
+          success: false,
+          message: "Verify your Email To Login",
+        };
+      }
+
+      return {
+        success: true,
+        userId: user.userId,
+        email: user.Email ? decrypt(user.Email) : "",
+        name: user.FirstName ?? "",
+        accountType: "registration" as const,
+      };
+    }
+
+    // 2. Staff users: email or employee ID
+    const staff: any = await db.collection("StaffInformation").findOne({
+      $or: [
+        { email: identifier.toLowerCase() },
+        { employeeId: identifier.toUpperCase() },
+      ],
+    });
+
+    if (!staff) {
+      return {
+        success: false,
+        message: "Invalid Email or Password",
+      };
+    }
+
+    if (staff.status !== "Active") {
+      return {
+        success: false,
+        message: "Your staff account is currently frozen. Contact Admin.",
+      };
+    }
+
+    const validPassword = await bcrypt.compare(
+      SignInfor.Password,
+      staff.passwordHash
+    );
+
+    if (!validPassword) {
+      return {
+        success: false,
+        message: "Invalid Email or Password",
+      };
+    }
+
+    return {
+      success: true,
+      userId: staff.employeeId,
+      email: staff.email,
+      name: staff.name,
+      accountType: "staff" as const,
+      accessTabs: staff.accessTabs ?? {
+        general: [],
+        accounting: [],
+      },
+    };
+  } catch (error) {
+    console.error("SignIn Error:", error);
+
+    return {
+      success: false,
+      message: "Something went wrong",
+    };
+  }
+};
 
 export const SignInRessult = async (SignInfor: {
   Name: string;

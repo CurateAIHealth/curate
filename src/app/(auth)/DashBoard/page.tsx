@@ -185,7 +185,7 @@ const [showSalarySlipView, setSalarySlipView] = useState(false);
   const [showHealthCardSuggestions, setShowHealthCardSuggestions] =
     useState(false);
   const [DiscountPrice, setDiscountPrice] = useState<any>(1500)
-  const [UserPasswordValues, SetPasswordValues] = useState()
+
   const [ClientDiscount, SetClientDiscount] = useState<any>(0)
 const ProfileInformation=useSelector((state:any)=>state.Useriinformation)
   const stats=useSelector((state:any)=>state.DashBoardCount)
@@ -196,41 +196,64 @@ const ProfileInformation=useSelector((state:any)=>state.Useriinformation)
   const BENCH_CACHE_KEY = "benchListInfo";
   const BENCH_CACHE_TTL = 20 * 60 * 1000;
   const pathname = usePathname();
+const [authenticatedUser, setAuthenticatedUser] = useState<any>(null);
+
 const run = useCallback(async () => {
-  const userId = localStorage.getItem("UserId");
-
-  if (!userId) {
-    router.replace("/sign-in");
-    return;
-  }
-
   setLoading(true);
 
   try {
-    const user = await GetUserInformation(userId);
+    // Verify server-side session
+    const { data } = await axios.get("/api/auth/me");
 
-    if (!user?.Email) {
-      throw new Error("Unable to load user information");
+    if (!data?.success || !data?.user) {
+      router.replace("/sign-in");
+      return;
     }
 
-    dispatch(CurrentLoginUser(user.Email));
-    SetProfileName(user.FirstName);
-    SetPasswordValues(user.PasswordValue);
+    const user = data.user;
 
-    const statsRes = await GetDashboardStats(user.Email);
+    setAuthenticatedUser(user);
 
-    if (!statsRes?.success) {
-      throw new Error("Unable to load dashboard statistics");
+    // Common information for both account types
+    dispatch(CurrentLoginUser(user.email));
+    SetProfileName(user.name);
+
+    // Registration-specific dashboard data
+    if (user.accountType === "registration") {
+      const statsRes = await GetDashboardStats(user.email);
+
+      if (!statsRes?.success) {
+        throw new Error("Unable to load dashboard statistics");
+      }
+
+      dispatch(UpdatedDashBoardNumbers(statsRes.data));
     }
 
-    dispatch(UpdatedDashBoardNumbers(statsRes.data));
+    // Staff-specific dashboard initialization
+    if (user.accountType === "staff") {
+      
+
+      // Do not call the Registration-only statistics API here.
+      // Load staff dashboard data through a Staff-compatible API
+      // when that API is ready.
+    }
+
   } catch (error) {
-    console.error("Dashboard data loading failed:", error);
-    // Keep existing Redux data visible if a refresh fails.
+    console.error("Dashboard initialization failed:", error);
+
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401
+    ) {
+      localStorage.removeItem("UserId");
+      router.replace("/sign-in");
+    }
   } finally {
     setLoading(false);
   }
-}, [dispatch, router]);;
+}, [dispatch, router]);
+
+
 
 useEffect(() => {
   void run();
@@ -879,14 +902,43 @@ if(registrationResult.success === true&&EnquiryForm.ClientStatus==="Send"){
   // };
 
 
-  const canAccessTab = useCallback(
-    (tab: string, email: string | null) => {
-      if (!email) return false;
-      if (TAB_ACCESS_CONTROL.ALL?.includes(email)) return true;
-      return TAB_ACCESS_CONTROL[tab]?.includes(email);
-    },
-    []
-  );
+const normalizeTab = (value: string) => {
+  const normalized = value.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  const aliases: Record<string, string> = {
+    staffattendece: "staffattendance",
+    staffmanagement: "staffmanagement",
+  };
+
+  return aliases[normalized] || normalized;
+};
+
+const canAccessTab = useCallback(
+  (tab: string, email: string | null) => {
+    if (!authenticatedUser) return false;
+
+    // Staff permissions
+    if (authenticatedUser.accountType === "staff") {
+      const allowedTabs = [
+        ...(authenticatedUser.accessTabs?.general ?? []),
+        ...(authenticatedUser.accessTabs?.accounting ?? []),
+      ];
+
+      return allowedTabs.some(
+        (allowed: string) =>
+          normalizeTab(allowed) === normalizeTab(tab)
+      );
+    }
+
+    // Existing Registration permissions
+    if (!email) return false;
+
+    if (TAB_ACCESS_CONTROL.ALL?.includes(email)) return true;
+
+    return TAB_ACCESS_CONTROL[tab]?.includes(email) ?? false;
+  },
+  [authenticatedUser]
+);
 
 
 
@@ -962,10 +1014,10 @@ const pageRoutes: Record<string, string> = {
 };
 
 const Switching = (tab: string) => {
-  if (!loggedInEmail) {
-    setLoginEmailPop(true);
-    return;
-  }
+if (!authenticatedUser) {
+  router.replace("/sign-in");
+  return;
+}
 
   if (!canAccessTab(tab, loggedInEmail)) {
     setShowPermissionPopup(true);
@@ -1422,68 +1474,62 @@ const loadHolidayRoster = async (
                   <div className="h-px bg-gray-200" />
 
 
-                  <button
-                    type="button"
-  
-onClick={async () => {
-  const confirmed = window.confirm(
-    "Are you sure you want to log out?"
-  );
+<button
+  type="button"
+  disabled={isLoggingOut}
+  onClick={async () => {
+    const confirmed = window.confirm(
+      "Are you sure you want to log out?"
+    );
 
-  if (!confirmed) return;
+    if (!confirmed) return;
 
-  setIsLoggingOut(true);
+    setIsLoggingOut(true);
 
-  try {
-    // 1. Clear authentication
-    localStorage.removeItem("UserId");
+    try {
+      // 1. Destroy server-side session and expire cookie
+      await axios.post("/api/auth/logout");
 
-    // 2. Clear session storage
-    sessionStorage.clear();
+    } catch (error) {
+      console.error("Logout API Error:", error);
+    } finally {
+      // 2. Clear client-side authentication data
+      localStorage.removeItem("UserId");
+      sessionStorage.clear();
 
-    // 3. Clear browser Cache Storage
-    if ("caches" in window) {
-      const cacheKeys = await caches.keys();
+      // 3. Clear browser Cache Storage
+      if ("caches" in window) {
+        try {
+          const cacheKeys = await caches.keys();
 
-      await Promise.all(
-        cacheKeys.map((key) => caches.delete(key))
-      );
+          await Promise.all(
+            cacheKeys.map((key) => caches.delete(key))
+          );
+        } catch (error) {
+          console.error("Cache cleanup error:", error);
+        }
+      }
+
+      // 4. Close dropdown
+      setShowProfileOptions(false);
+
+      // 5. Redirect to login
+      window.location.replace("/sign-in");
     }
+  }}
+  className="
+    w-full px-4 py-2.5
+    flex items-center gap-3
+    text-sm font-medium
+    text-red-600
+    hover:bg-red-50
+    disabled:opacity-50
+  "
+>
+  <LogOut size={16} aria-hidden="true" />
+  {isLoggingOut ? "Logging out..." : "Logout"}
+</button>
 
-    // 4. Unregister service workers, if any
-    if ("serviceWorker" in navigator) {
-      const registrations =
-        await navigator.serviceWorker.getRegistrations();
-
-      await Promise.all(
-        registrations.map((registration) =>
-          registration.unregister()
-        )
-      );
-    }
-
-    // 5. Close dropdown
-    setShowProfileOptions(false);
-
-  } catch (error) {
-    console.error("Logout cleanup error:", error);
-  } finally {
-    // 6. Force a fresh navigation
-    window.location.replace("/sign-in");
-  }
-}}
-
-                    className="
-          w-full px-4 py-2.5
-          flex items-center gap-3
-          text-sm font-medium
-          text-red-600
-          hover:bg-red-50
-        "
-                  >
-                    <LogOut size={16} aria-hidden="true" />
-                    Logout
-                  </button>
                 </div>
               )}
             </div>
@@ -1502,32 +1548,24 @@ onClick={async () => {
           </div>
         </header>
 
-        <ProfileDrawer
-          open={openProfile}
-          onClose={() => {
-            setOpenProfile(false);
-            localStorage.removeItem(DASHBOARD_CACHE_KEY);
-            localStorage.removeItem(BENCH_CACHE_KEY);
-
-
-            dispatch(UpdateRefresh(1));
-          }}
-          Password={UserPasswordValues}
-          profileName={ProfileName}
-          ProfileEmail={loggedInEmail}
-          Designation="Developer"
-        />
+        
         <SessionExpiredPopup
           isOpen={LoginEmailPop}
           logoSrc="/Icons/Curate-logoq.png"
           onClose={() => setLoginEmailPop(false)}
           onRefresh={() =>  window.location.href = "/"}
-          onLoginAgain={() => {
-            localStorage.removeItem("UserId");
-            setShowProfileOptions(false); 
-            router.replace("/sign-in");
-          }
-          }
+      onLoginAgain={async () => {
+  try {
+    await axios.post("/api/auth/logout");
+  } catch (error) {
+    console.error("Logout error:", error);
+  } finally {
+    localStorage.removeItem("UserId");
+    sessionStorage.clear();
+    setShowProfileOptions(false);
+    window.location.replace("/sign-in");
+  }
+}}  
         />
 
         {AttendeceView && (
@@ -1541,7 +1579,7 @@ onClick={async () => {
               onClick={(e) => e.stopPropagation()}
             >
               <MarkAttendance
-                userId={localStorage.getItem("UserId")}
+         userId={authenticatedUser?.userId}
                 userName={ProfileName}
              
              
@@ -1559,7 +1597,11 @@ onClick={async () => {
         {openExpense && (
           <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center">
             <PostExpense
-              employeeId={localStorage.getItem("UserId") || ""}
+              employeeId={
+  authenticatedUser?.employeeId ||
+  authenticatedUser?.userId ||
+  ""
+}
               employeeName={ProfileName}
               expenseTypes={[
                 "Travel",

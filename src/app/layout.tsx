@@ -1,11 +1,13 @@
+
 // app/layout.tsx
+
 import type { Metadata, Viewport } from "next";
 import { Poppins } from "next/font/google";
 import "./globals.css";
 
 import WrapProvider from "./Provider";
 import { NotificationProvider } from "./NotificationProvider";
-
+import GlobalAuthMonitor from "@/Components/LiveUpdate/GlobalAuthMonitor";
 
 const poppins = Poppins({
   variable: "--font-poppins",
@@ -26,12 +28,6 @@ export const viewport: Viewport = {
   userScalable: true,
 };
 
-
-
-
-
-
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -42,6 +38,7 @@ export default function RootLayout({
       <body className="antialiased">
         <WrapProvider>
           <NotificationProvider>
+            <GlobalAuthMonitor />
             {children}
           </NotificationProvider>
         </WrapProvider>
