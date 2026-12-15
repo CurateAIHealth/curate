@@ -11,7 +11,10 @@ interface Props {
 const PUBLIC_ROUTES = new Set([
   "/",
   "/sign-in",
+  "/forgot-password",
+  "/UpdatePassword",
 ]);
+
 
 export default function ReduxGuard({ children }: Props) {
   const router = useRouter();
@@ -34,13 +37,13 @@ export default function ReduxGuard({ children }: Props) {
       return;
     }
 
-    const userId = localStorage.getItem("UserId");
+    // const userId = localStorage.getItem("UserId");
 
-    // No authenticated user
-    if (!userId) {
-      router.replace("/sign-in");
-      return;
-    }
+    // // No authenticated user
+    // if (!userId) {
+    //   router.replace("/sign-in");
+    //   return;
+    // }
 
     // Authenticated user but required Redux data isn't available
     if (!hasReduxData) {

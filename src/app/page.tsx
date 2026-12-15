@@ -1,30 +1,23 @@
 'use client';
 
 
-import { GetUserCompliteInformation, GetUserInformation } from '@/Lib/user.action';
 import { useRouter } from 'next/navigation';
+import { HomeLoadingData } from '@/Components/HomeLoading/page';
 import { useEffect, useState } from 'react';
-import { cta, features, heroContent, pricing, reviews, services, steps } from "@/Lib/HomePageContent";
+import { heroContent, pricing, reviews, services, steps } from "@/Lib/HomePageContent";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, Star, Settings, User, LogIn, BriefcaseMedical, CircleEllipsis, Menu } from "lucide-react";
+import { Sparkles, Star, User, LogIn, BriefcaseMedical, Menu } from "lucide-react";
 import FreeConsultationForm from '@/Components/Contactfill/page';
-import ContactSection from '@/Components/Contact/page';
 import ModernFooter from '@/Components/Footer/page';
-import { CurrentLoginUser, SetDeploymentInfo, setFullInfo, setUsers, UpdateRegisterdType, UpdateTimeStamp, UpdateUserDetails, UpdateUserFirstName } from '@/Redux/action';
+import { CurrentLoginUser, SetDeploymentInfo, setFullInfo, setUsers, UpdateUserDetails, UpdateUserFirstName } from '@/Redux/action';
 import { useDispatch, useSelector } from 'react-redux';
-import { LoadingData } from '@/Components/Loading/page';
 import { StaffEmails } from '@/Lib/Content';
 import axios from 'axios';
-import { HomeLoadingData } from '@/Components/HomeLoading/page';
-import { startTransition } from "react";
-import { flushSync } from 'react-dom';
 
 const DASHBOARD_CACHE_TTL = 5 * 60 * 1000;
 const MAX_DASHBOARD_CACHE_ENTRIES = 20;
 const dashboardCache = new Map<string, { timestamp: number; data: any }>();
 const dashboardRequests = new Map<string, Promise<any>>();
-
-
 const pink = "#ff1493";
 const blue = "#1392d3";
 const green = "#50c896";
@@ -52,11 +45,13 @@ export default function StaticInfoPage() {
     const [mobileOptsOpen, setMobileOptsOpen] = useState(false);
     const [loadingProgress, setLoadingProgress] = useState(0);
 const [loadingMessage, setLoadingMessage] = useState("Initializing...");
+const [loadingCounts, setLoadingCounts] = useState<{
+  registeredUsers: number;
+  fullInfo: number;
+  deployments: number;
+} | null>(null);
  
     const [ShowPopUp,setShowPopUp]=useState(false)
-    const users=useSelector((state:any)=>state.AdminUsers)
-    const UserFullInfo=useSelector((state:any)=>state.AdminFullInfo)
-    const DeploymentInfo=useSelector((state:any)=>state.AdminDeployment)
 
   const router = useRouter();
   const dispatch=useDispatch()
@@ -68,192 +63,148 @@ const INITIAL_REVIEWS_COUNT = 4;
 const visibleReviews = showAllReviews
   ? reviews
   : reviews.slice(0, INITIAL_REVIEWS_COUNT);
-const loadingSteps = [
-  {
-    icon: "🔐",
-    text: "Verifying your account...",
-  },
-  {
-    icon: "👩‍⚕️",
-    text: "Loading Healthcare Assistants...",
-  },
-  {
-    icon: "🏥",
-    text: "Preparing Active Deployments...",
-  },
-  {
-    icon: "📋",
-    text: "Processing Healthcare Profiles...",
-  },
-  {
-    icon: "🔒",
-    text: "Decrypting Secure Records...",
-  },
-  {
-    icon: "📊",
-    text: "Building Dashboard Analytics...",
-  },
-  {
-    icon: "💰",
-    text: "Preparing Payroll Information...",
-  },
-  {
-    icon: "🚀",
-    text: "Almost Ready...",
-  },
-];
-
 useEffect(() => {
   let mounted = true;
-  let progress = 0;
 
- const progressTimer = setInterval(() => {
-  if (!mounted || progress >= 95) return;
+  const initializeDashboard = async () => {
+    setIsChecking(true);
+    setLoadingProgress(5);
+    setLoadingMessage("Verifying your account...");
+    setLoadingCounts(null);
 
-  if (progress < 25) progress += 5;
-  else if (progress < 50) progress += 3;
-  else if (progress < 75) progress += 2;
-  else if (progress < 90) progress += 1;
-  else progress += 0.5;
-
-  const value = Math.min(Math.floor(progress), 95);
-
-  const index = Math.min(
-    Math.floor((value / 95) * loadingSteps.length),
-    loadingSteps.length - 1
-  );
-
-  setLoadingProgress(value);
-
-  setLoadingMessage(
-    `${loadingSteps[index].icon} ${loadingSteps[index].text}`
-  );
-}, 100);
-
-  (async () => {
     try {
-     const userId = localStorage.getItem("UserId");
+   const { data: authResponse, status } = await axios.get("/api/auth/me", {
+  headers: { "Cache-Control": "no-cache" },
+  validateStatus: (status) => status === 200 || status === 401,
+});
 
-if (!userId) {
-  router.replace("/");
-  setIsChecking(false);
-  clearInterval(progressTimer);
+// No active session: continue showing the public homepage.
+if (status === 401) {
+  if (mounted) setIsChecking(false);
   return;
 }
 
-      setIsChecking(true);
-      setLoadingProgress(0);
-      setLoadingMessage("Initializing...");
+if (!mounted) return;
 
-      // ---------------- Profile ----------------
-      const { data: profile } = await axios.post("/api/Home", {
-        localValue: userId,
-      });
+if (!authResponse?.success || !authResponse?.user) {
+  setIsChecking(false);
+  return;
+}
 
-      if (!mounted) return;
+// Authenticated user: continue your existing dashboard logic.
 
-      dispatch(UpdateUserDetails(profile));
+      const user = authResponse.user;
+      dispatch(CurrentLoginUser(user.email));
 
-      const email = profile?.Email?.toLowerCase();
+      // Preserve the existing account-type routing and StaffEmails access rule.
+      if (user.accountType === "staff" || user.accountType === "registration") {
+        dispatch(UpdateUserDetails(user));
 
-      // ---------------- Admin ----------------
-      if (StaffEmails.includes(email)) {
-        dispatch(CurrentLoginUser(profile.Email));
-        const cacheKey = `${userId}:${ArgumentMonth}`;
-        const cached = dashboardCache.get(cacheKey);
-        let dashboardData =
-          cached && Date.now() - cached.timestamp < DASHBOARD_CACHE_TTL
-            ? cached.data
-            : null;
+        const email = user.email?.toLowerCase();
 
-        if (cached && !dashboardData) dashboardCache.delete(cacheKey);
+        if (StaffEmails.includes(email)) {
+          const cacheKey = `${user.userId}:${ArgumentMonth}`;
+          const cached = dashboardCache.get(cacheKey);
+          let dashboardData = cached?.data ?? null;
 
-        if (!dashboardData) {
-          let request = dashboardRequests.get(cacheKey);
-          if (!request) {
-            request = axios
-              .post("/api/AdminPageInfo", { userId, Month: ArgumentMonth })
-              .then(({ data }) => {
-                if (!data?.success || !data.data) {
-                  throw new Error("Dashboard fetch failed");
-                }
-
-                dashboardCache.set(cacheKey, { timestamp: Date.now(), data: data.data });
-                if (dashboardCache.size > MAX_DASHBOARD_CACHE_ENTRIES) {
-                  const oldestKey = dashboardCache.keys().next().value;
-                  if (oldestKey) dashboardCache.delete(oldestKey);
-                }
-                return data.data;
-              })
-              .finally(() => dashboardRequests.delete(cacheKey));
-            dashboardRequests.set(cacheKey, request);
+          if (cached && Date.now() - cached.timestamp >= DASHBOARD_CACHE_TTL) {
+            dashboardCache.delete(cacheKey);
+            dashboardData = null;
           }
-          dashboardData = await request;
+
+          if (!dashboardData) {
+            setLoadingProgress(35);
+            setLoadingMessage("Fetching dashboard records...");
+
+            let request = dashboardRequests.get(cacheKey);
+
+            if (!request) {
+              request = axios
+                .post("/api/AdminPageInfo", {
+                  userId: user.userId,
+                  Month: ArgumentMonth,
+                })
+                .then(({ data: dashboardResponse }) => {
+                  if (!dashboardResponse?.success || !dashboardResponse?.data) {
+                    throw new Error(
+                      dashboardResponse?.message || "Dashboard fetch failed"
+                    );
+                  }
+
+                  const result = dashboardResponse.data;
+                  dashboardCache.set(cacheKey, {
+                    timestamp: Date.now(),
+                    data: result,
+                  });
+
+                  if (dashboardCache.size > MAX_DASHBOARD_CACHE_ENTRIES) {
+                    const oldestKey = dashboardCache.keys().next().value;
+                    if (oldestKey) dashboardCache.delete(oldestKey);
+                  }
+
+                  return result;
+                })
+                .finally(() => {
+                  dashboardRequests.delete(cacheKey);
+                });
+
+              dashboardRequests.set(cacheKey, request);
+            }
+
+            dashboardData = await request;
+          } else {
+            setLoadingMessage("Using recently loaded dashboard data...");
+          }
+
+          if (!mounted) return;
+
+          const registeredUsers = Array.isArray(dashboardData.registeredUsers)
+            ? dashboardData.registeredUsers
+            : [];
+          const fullInfo = Array.isArray(dashboardData.fullInfo)
+            ? dashboardData.fullInfo
+            : [];
+          const deployments = Array.isArray(dashboardData.deployedLength)
+            ? dashboardData.deployedLength
+            : [];
+
+          // Display actual record totals returned by the API (never simulated counts).
+          setLoadingCounts({
+            registeredUsers: registeredUsers.length,
+            fullInfo: fullInfo.length,
+            deployments: deployments.length,
+          });
+          setLoadingProgress(85);
+          setLoadingMessage("Updating dashboard information...");
+
+          dispatch(setUsers(registeredUsers));
+          dispatch(setFullInfo(fullInfo));
+          dispatch(SetDeploymentInfo(deployments));
+          dispatch(UpdateUserFirstName(user.name));
         }
 
         if (!mounted) return;
 
-      dispatch(setUsers(dashboardData.registeredUsers ?? []));
-dispatch(setFullInfo(dashboardData.fullInfo ?? []));
-dispatch(SetDeploymentInfo(dashboardData.deployedLength ?? []));
-        dispatch(UpdateUserFirstName(dashboardData.profile?.FirstName));
-
-        clearInterval(progressTimer);
-
-        // flushSync(() => {
-        //   setLoadingProgress(100);
-        //   setLoadingMessage("Redirecting...");
-        // });
-
-       
-        // router.replace("/DashBoard");
-       
-        //   if ( window.location.pathname !== "/DashBoard") {
-        //     router.replace("/DashBoard");
-        //   }
- 
-setLoadingProgress(99);
-setLoadingMessage("Redirecting...");
-router.replace("/DashBoard");
-console.log("LANDING: Redirecting to Dashboard", {
-  userId,
-  month: ArgumentMonth,
-  deployedLength: dashboardData.deployedLength?.length,
-});
-        return;
+        setLoadingProgress(99);
+        setLoadingMessage("Redirecting to your dashboard...");
+        router.replace("/DashBoard");
       }
+    } catch (error) {
+      console.error("Dashboard initialization failed:", error);
 
-      // ---------------- Normal User ----------------
-      clearInterval(progressTimer);
+      if (mounted) {
+     setIsChecking(false)
+      }
+    } 
+  };
 
-     setLoadingProgress(100);
-setLoadingMessage("Redirecting...");
-
-setIsChecking(false);
-      const destination = !profile?.FinelVerification
-        ? profile?.userType === "healthcare-assistant"
-          ? "/HCARegistraion"
-          : "/HomePage"
-        : "/Profile";
-
-      router.replace(destination);
-      setTimeout(() => {
-        if (mounted && window.location.pathname !== destination) {
-          router.replace(destination);
-        }
-      }, 200);
-    } catch (err) {
-      console.error(err);
-      clearInterval(progressTimer);
-      router.replace("/sign-in");
-    }
-  })();
+  void initializeDashboard();
 
   return () => {
     mounted = false;
-    clearInterval(progressTimer);
   };
-}, [dispatch, router,]);
+}, [dispatch, router, ArgumentMonth]);
+
 
 const ViewContactInfo=()=>{
   const Contact_Container=document.getElementById("ContactInformation")
@@ -262,10 +213,10 @@ const ViewContactInfo=()=>{
 }
  if (isChecking) {
     return (
-        <HomeLoadingData
-            progress={loadingProgress}
-            message={loadingMessage}
-        />
+      <HomeLoadingData
+        progress={loadingProgress}
+        message={loadingMessage}
+      />
     );
 }
 

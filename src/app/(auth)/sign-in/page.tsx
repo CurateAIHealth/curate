@@ -6,15 +6,19 @@ import Logo from '@/Components/Logo/page';
 import { GetUserInformation, SignInRessult } from '@/Lib/user.action';
 import { Eye, EyeOff } from 'lucide-react';
 import { hashValue, verifySHA256 } from '@/Lib/Actions';
-import { CurrentLoginUser } from '@/Redux/action';
+import { CurrentLoginUser, SetAuthenticatedUser, UpdateUserId } from '@/Redux/action';
 import { useDispatch } from 'react-redux';
 import axios from 'axios';
+import { data } from 'framer-motion/client';
+import ForgotPassword from '@/Components/SendUpdatePasswordMail/page';
+
 
 export default function SignIn() {
   const router = useRouter();
   const [signinStatus, setsigninStatus] = useState(true);
   const [showPassword,setShowPassword]=useState(false)
   const [error, setError] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
   const [loginInfo, setLoginInfo] = useState({
     field_user: '',
     field_pass: ''
@@ -25,44 +29,67 @@ const dispatch=useDispatch()
     setLoginInfo({ field_user: '', field_pass: '' });
   }, []);
 
-const handleSubmit = async (e: React.FormEvent) => {
+const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
   e.preventDefault();
 
   setError("");
+
+  const emailOrEmployeeId = loginInfo.field_user.trim();
+  const password = loginInfo.field_pass;
+
+  if (!emailOrEmployeeId || !password) {
+    setError("Please enter your email/Employee ID and password.");
+    return;
+  }
+
   setsigninStatus(false);
 
   try {
- 
+    const { data } = await axios.post("/api/auth/login", {
+      Name: emailOrEmployeeId,
+      Password: password,
+    });
 
-const { data } =await axios.post("/api/route", {
-  Name: loginInfo.field_user.trim(),
-  Password: loginInfo.field_pass,
-});
-
-console.log(
-  'login----',data
-)
-
-
-    if (!data.success) {
-      setsigninStatus(true);
-      setError(data.message);
+    if (!data?.success) {
+      setError(data?.message || "Invalid Email or Password");
       return;
     }
 
+    // Store authenticated user in Redux
+    const authenticatedUser = {
+      userId: data.userId,
+      accountType: data.accountType,
+      email: data.email,
+      name: data.name,
+      accessTabs: data.accessTabs ?? {
+        general: [],
+        accounting: [],
+      },
+    };
+
+    dispatch(SetAuthenticatedUser(authenticatedUser));
+
+    // Maintain existing Redux values for Dashboard compatibility
+    dispatch(CurrentLoginUser(data.email));
+    dispatch(UpdateUserId(data.userId));
+
+    // Temporary compatibility with existing components
     localStorage.setItem("UserId", data.userId);
 
-    dispatch(CurrentLoginUser(data.email));
-
-
     router.replace("/");
-
-    setsigninStatus(true);
   } catch (error) {
-    console.error(error);
+    console.error("SignIn Error:", error);
 
+    if (axios.isAxiosError(error)) {
+      setError(
+        error.response?.data?.message ||
+        "Unable to sign in. Please try again."
+      );
+    } else {
+      setError("Something went wrong. Please try again.");
+    }
+  } finally {
     setsigninStatus(true);
-    setError("Invalid UserName or Password");
   }
 };
 
@@ -71,7 +98,7 @@ console.log(
   };
 
   const RestPassword = () => {
-    router.push("/SendUpdatePasswordMail");
+  setShowResetPassword(true);
   };
 
   const UpdateLoginInfo = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -79,7 +106,8 @@ console.log(
   };
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-100 via-white to-teal-100 p-4">
+    <div>
+      {showResetPassword?<ForgotPassword />: <main className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-100 via-white to-teal-100 p-4">
       <section className="w-full max-w-md bg-white/30 backdrop-blur-xl border border-white/40 rounded-2xl shadow-2xl p-6 text-center space-y-6 animate-fade-in">
         <Logo />
 
@@ -156,6 +184,8 @@ console.log(
           </div>
         </div>
       </section>
-    </main>
+    </main>}
+    </div>
+   
   );
 }

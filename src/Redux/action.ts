@@ -11,7 +11,14 @@ export const UpdateUserId = (UpdatedValue: any) => {
         payload: UpdatedValue
     }
 }
+export const SetAuthenticatedUser = (user: any) => ({
+  type: "SetAuthenticatedUser",
+  payload: user,
+});
 
+export const ClearAuthenticatedUser = () => ({
+  type: "ClearAuthenticatedUser",
+});
 export const UpdateUserInformation = (A: any) => {
     return {
         type: "UpdateUserInformation",

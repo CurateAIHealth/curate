@@ -1546,9 +1546,7 @@ const UpdatePopup = async (a: any) => {
                             
                               <td className="px-2 py-2">
                               
-                                  {GetUserCurrentStatus(user.userId)?<p className="text-[10px] text-center font-bold text-gray-800 border-l-4 border-green-500 border p-1 shadow-lg rounded-md">
-  On Deployment
-</p>:
+      
                                 <select
                                   className={`w-full px-2 py-2 rounded-xl text-center font-medium transition-all duration-200 cursor-pointer ${user.ClientStatus === "Placced"
                                       ? "text-[13px] font-bold shadow-lg"
@@ -1562,7 +1560,7 @@ const UpdatePopup = async (a: any) => {
                                       {status === "Deployed" ? "Deployed ✅" : status}
                                     </option>
                                   ))}
-                                </select>}
+                                </select>
 
                               </td>
                             )}
