@@ -298,6 +298,10 @@ export default function RefundManagementPage() {
   const [monthFilter, setMonthFilter] = useState<any>(now.getMonth() + 1);
   const [activeTeam, setActiveTeam] = useState<number | "All">("All");
   const [yearFilter, setYearFilter] = useState(String(now.getFullYear()));
+  const [pendingRefundDetails, setPendingRefundDetails] = useState<any>(null);
+const [pendingRefundClient, setPendingRefundClient] = useState<any>(null);
+const [isPendingRefundLoading, setIsPendingRefundLoading] = useState(false);
+const [pendingRefundError, setPendingRefundError] = useState("");
   const [SelectedServiceStates, setSelectedServiceStates] =
     useState("Telangana");
 const [EndDate,setEndDate]=useState()
@@ -321,6 +325,7 @@ const [ImpServiceCharge,setImpServiceCharge]=useState(0)
   const [showOptions, setShowOptions] = useState(false);
   const [selectedRefund, setSelectedRefund] = useState<any>(null);
   const [showDetails, setShowDetails] = useState(false);
+  
   const [ShowUpdateAttendece, SetShowUpdateAttendece] = useState(false)
       const [AttenseceInformation, setAttenseceInformation] = useState<any>()
          const [AbsentReason, setAbsentReason] = useState("")
@@ -900,7 +905,37 @@ HCA_Id:AttenseceInformation.HCA_Id
     yearFilter,
     isAdvancedFilterActive,
   ]);
+const GetPendingRefundDetails = async (ImpInfo: any) => {
+  try {
+    setIsPendingRefundLoading(true);
+    setPendingRefundError("");
+    setPendingRefundDetails(null);
+    setPendingRefundClient(ImpInfo);
 
+    const response = await axios.post(
+      "/api/Invoice/GetPendingRefundDetails",
+      { data: ImpInfo }
+    );
+
+    const result = response?.data?.data;
+
+    if (!result || typeof result !== "object") {
+      throw new Error("Unable to fetch refund calculation details.");
+    }
+
+    setPendingRefundDetails(result);
+  } catch (error: any) {
+    console.error("Error fetching pending refund details:", error);
+
+    setPendingRefundError(
+      error?.response?.data?.message ||
+      error?.message ||
+      "Failed to fetch refund details."
+    );
+  } finally {
+    setIsPendingRefundLoading(false);
+  }
+};
   const totalRefundAmount = filteredRefunds.reduce(
     (sum: number, item: any) => sum + Number(item.RefundAmount || 0),
     0
@@ -1732,7 +1767,7 @@ const attendanceRecord =
                             <button
                               type="button"
                               onClick={() =>
-                                console.log("Proceed with refund:", item)
+                               GetPendingRefundDetails(item)
                               }
                               className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-teal-800"
                             >
@@ -1853,16 +1888,16 @@ const attendanceRecord =
                         <Eye size={14} />
                         View details
                       </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          console.log("Proceed with refund:", item)
-                        }
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-teal-700 px-3 py-2.5 text-xs font-semibold text-white hover:bg-teal-800"
-                      >
-                        Proceed
-                        <ArrowUpRight size={14} />
-                      </button>
+                    <button
+                              type="button"
+                              onClick={() =>
+                               GetPendingRefundDetails(item)
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-teal-800"
+                            >
+                              Proceed
+                              <ArrowUpRight size={13} />
+                            </button>
                     </div>
                   </article>
                 ))}
@@ -1980,75 +2015,279 @@ const attendanceRecord =
         </div>
       )}
 
-      {/* Refund detail viewer */}
-      {showDetails && selectedRefund && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/40 p-3 backdrop-blur-[2px] sm:p-5">
-          <div className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-2.5rem)]">
-            <div className="sticky top-0 flex items-start justify-between border-b border-slate-200 bg-white px-5 py-4">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Refund details
-                </h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  {selectedRefund.ClientName || "Client"} ·{" "}
-                  
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowDetails(false)}
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"
-                aria-label="Close refund details"
-              >
-                <X size={18} />
-              </button>
-            </div>
+  
+{pendingRefundClient && (
+  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-md sm:p-5">
 
-            <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5">
-              {[
-                ["Client name", selectedRefund.ClientName],
-             
-                ["Patient", selectedRefund.PatientName],
-                ["Service start date", formatDate(selectedRefund.ServiceStartDate)],
-                ["Service state", selectedRefund.ServiceState],
-                ["Team", selectedRefund.Team],
-                ["Total service amount", formatCurrency(selectedRefund.TotalServiceAmount)],
-                ["Refund days", selectedRefund.RefundDays],
-                ["Refund amount", formatCurrency(selectedRefund.RefundAmount)],
-                ["Refund date", formatDate(selectedRefund.RefundDate)],
-                [
-                  "Refund attendance records",
-                  selectedRefund.HACAttendeceforRefund?.length || 0,
-                ],
-              ].map(([label, value]: any) => (
-                <div
-                  key={label}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-3"
-                >
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                    {label}
-                  </p>
-                  <p className="mt-1 break-words text-sm font-semibold text-slate-800">
-                    {value ?? "-"}
-                  </p>
-                </div>
-              ))}
+    <div className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-white/20 bg-white shadow-2xl">
 
-             
-            </div>
+      {/* Top accent */}
+      <div className="h-1.5 w-full bg-gradient-to-r from-teal-500 via-cyan-500 to-blue-600" />
 
-            <div className="flex justify-end border-t border-slate-200 px-4 py-4 sm:px-5">
-              <button
-                type="button"
-                onClick={() => setShowDetails(false)}
-                className="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                Close
-              </button>
-            </div>
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-5 sm:px-7">
+
+        <div className="flex items-center gap-3">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-100 bg-white p-2 shadow-sm">
+            <img
+              src="/Icons/Curate-logoq.png"
+              alt="Curate Company Logo"
+              className="h-full w-full object-contain"
+            />
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-teal-600">
+              Curate Health Services
+            </p>
+            <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900">
+              Refund Settlement
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Client financial adjustment summary
+            </p>
           </div>
         </div>
-      )}
+
+        <button
+          type="button"
+          onClick={() => {
+            setPendingRefundClient(null);
+            setPendingRefundDetails(null);
+            setPendingRefundError("");
+          }}
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      {/* Client information */}
+      <div className="px-5 pt-5 sm:px-7">
+        <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Client
+            </p>
+            <p className="mt-1 text-sm font-bold text-slate-800">
+              {pendingRefundClient?.ClientName ||
+                pendingRefundClient?.PatientName ||
+                pendingRefundClient?.name ||
+                "Client"}
+            </p>
+          </div>
+
+      
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="max-h-[65vh] overflow-y-auto px-5 py-5 sm:px-7">
+
+        {isPendingRefundLoading ? (
+          <div className="flex flex-col items-center justify-center py-12">
+            <RefreshCw size={30} className="animate-spin text-teal-600" />
+            <p className="mt-4 text-sm font-semibold text-slate-700">
+              Calculating refund details...
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              Fetching client invoice and payment information
+            </p>
+          </div>
+        ) : pendingRefundError ? (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-center">
+            <AlertCircle size={28} className="mx-auto text-rose-500" />
+            <p className="mt-3 text-sm font-semibold text-rose-700">
+              Unable to calculate refund
+            </p>
+            <p className="mt-1 text-xs text-rose-600">
+              {pendingRefundError}
+            </p>
+          </div>
+        ) : pendingRefundDetails ? (
+          (() => {
+            const totalDue =
+              Number(pendingRefundDetails.TotalDue) || 0;
+
+            const totalRefund =
+              Number(pendingRefundDetails.TotalRefund) || 0;
+
+            const finalClientDue = totalDue - totalRefund;
+
+            return (
+              <div className="space-y-5">
+
+                {/* Financial breakdown */}
+                <div>
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-slate-800">
+                      Financial Breakdown
+                    </h3>
+                    <span className="rounded-full bg-teal-50 px-3 py-1 text-[10px] font-bold text-teal-700">
+                      {pendingRefundDetails.TotalInvoices || 0} INVOICES
+                    </span>
+                  </div>
+
+                  <div className="overflow-hidden rounded-2xl border border-slate-200">
+
+                    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
+                      <div>
+                        <p className="text-xs font-medium text-slate-500">
+                          Total Invoice Amount
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-400">
+                          Combined invoice value
+                        </p>
+                      </div>
+                      <p className="text-sm font-bold text-slate-800">
+                        {formatCurrency(pendingRefundDetails.TotalClientAmount)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
+                      <div>
+                        <p className="text-xs font-medium text-slate-500">
+                          Total Amount Paid
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-400">
+                          Payments received
+                        </p>
+                      </div>
+                      <p className="text-sm font-bold text-emerald-600">
+                        {formatCurrency(pendingRefundDetails.TotalPaid)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
+                      <div>
+                        <p className="text-xs font-medium text-slate-500">
+                          Existing Client Due
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-400">
+                          Outstanding balance
+                        </p>
+                      </div>
+                      <p className="text-sm font-bold text-amber-600">
+                        {formatCurrency(totalDue)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between bg-teal-50/50 px-4 py-4">
+                      <div>
+                        <p className="text-xs font-semibold text-teal-800">
+                          Company Refund
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-teal-600">
+                          Amount adjusted against client due
+                        </p>
+                      </div>
+                      <p className="text-sm font-bold text-teal-700">
+                        − {formatCurrency(totalRefund)}
+                      </p>
+                    </div>
+
+                  </div>
+                </div>
+
+                {/* Final adjustment */}
+                <div className={`relative overflow-hidden rounded-2xl border p-5 ${
+                  finalClientDue > 0
+                    ? "border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50"
+                    : finalClientDue < 0
+                    ? "border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50"
+                    : "border-teal-200 bg-gradient-to-br from-teal-50 to-cyan-50"
+                }`}>
+
+                  <div className="relative z-10">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Final Adjustment Amount
+                      </p>
+                      <CheckCircle2 size={20} className={
+                        finalClientDue === 0
+                          ? "text-teal-600"
+                          : finalClientDue > 0
+                          ? "text-amber-600"
+                          : "text-emerald-600"
+                      } />
+                    </div>
+
+                    <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                      {formatCurrency(Math.abs(finalClientDue))}
+                    </h2>
+
+                    <div className="mt-4 inline-flex rounded-full bg-white/80 px-3 py-2 text-xs font-bold shadow-sm">
+                      <span className={
+                        finalClientDue > 0
+                          ? "text-amber-700"
+                          : finalClientDue < 0
+                          ? "text-emerald-700"
+                          : "text-teal-700"
+                      }>
+                        {finalClientDue > 0
+                          ? "Client Still Needs to Pay"
+                          : finalClientDue < 0
+                          ? "Company Needs to Pay Client"
+                          : "Account Fully Settled"}
+                      </span>
+                    </div>
+
+                    <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+                      {finalClientDue > 0
+                        ? "After adjusting the company refund, the client has an outstanding balance to pay."
+                        : finalClientDue < 0
+                        ? "The refund exceeds the outstanding due. The company needs to pay the remaining amount to the client."
+                        : "The refund and outstanding due are equal. No further payment is required."}
+                    </p>
+                  </div>
+
+                  <div className="pointer-events-none absolute -bottom-12 -right-8 h-40 w-40 rounded-full bg-white/40 blur-2xl" />
+                </div>
+
+                {/* Calculation formula */}
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Calculation
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-slate-700">
+                    {formatCurrency(totalDue)} − {formatCurrency(totalRefund)} = {formatCurrency(finalClientDue)}
+                  </p>
+                </div>
+
+              </div>
+            );
+          })()
+        ) : null}
+      </div>
+
+      {/* Footer */}
+      <div className="border-t border-slate-100 bg-slate-50/80 px-5 py-4 sm:px-7">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[10px] text-slate-400">
+            Curate Health Services
+            <br />
+            Refund Calculation Summary
+          </p>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPendingRefundClient(null);
+              setPendingRefundDetails(null);
+              setPendingRefundError("");
+            }}
+            className="rounded-xl bg-slate-900 px-6 py-2.5 text-xs font-bold text-white shadow-lg transition hover:bg-teal-700 active:scale-95"
+          >
+            Close Summary
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+)}
+
+
     </main>
   );
 }

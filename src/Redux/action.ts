@@ -25,7 +25,12 @@ export const UpdateUserInformation = (A: any) => {
         payload: A
     }
 }
-
+export const UpdateTabAccess=(D:any)=>{
+    return{
+        type:"UpdateTabAccess",
+        payload:D
+    }
+}
 export const UpdateDocmentSkipReason = (UpdatedValue: any) => {
     return {
         type: "UpdateActionReason",

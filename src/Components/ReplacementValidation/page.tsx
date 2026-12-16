@@ -1749,31 +1749,31 @@ const UpdateReplacement = async (
 
     let Sign_in_UserInfo: any;
 
-    try {
-      Sign_in_UserInfo = await GetUserInformation(localValue.trim());
+    // try {
+    //   Sign_in_UserInfo = await GetUserInformation(localValue.trim());
 
-      logStage(
-        currentOperation,
-        Sign_in_UserInfo ? "success" : "empty_response"
-      );
-    } catch (error: any) {
-      logStage(currentOperation, "failed", {
-        httpStatus: getHttpStatus(error),
-      });
+    //   logStage(
+    //     currentOperation,
+    //     Sign_in_UserInfo ? "success" : "empty_response"
+    //   );
+    // } catch (error: any) {
+    //   logStage(currentOperation, "failed", {
+    //     httpStatus: getHttpStatus(error),
+    //   });
 
-      throw error;
-    }
+    //   throw error;
+    // }
 
-    if (
-      !Sign_in_UserInfo ||
-      typeof Sign_in_UserInfo !== "object"
-    ) {
-      showError(
-        "Unable to fetch user details. Please try again."
-      );
+    // if (
+    //   !Sign_in_UserInfo ||
+    //   typeof Sign_in_UserInfo !== "object"
+    // ) {
+    //   showError(
+    //     "Unable to fetch user details. Please try again."
+    //   );
 
-      return;
-    }
+    //   return;
+    // }
 
     // Prepare replacement information
     const ImpReplacementInformation = {
@@ -1788,10 +1788,10 @@ const UpdateReplacement = async (
     };
 
     const TimeStampData = `${
-      Sign_in_UserInfo?.FirstName || ""
+      Sign_in_UserInfo?.FirstName ||loggedInEmail
     } ${
       Sign_in_UserInfo?.LastName || ""
-    }, Email: ${Sign_in_UserInfo?.Email || ""}`;
+    }, Email: ${Sign_in_UserInfo?.Email || loggedInEmail}`;
 
     // STEP 3: Execute complete MongoDB transaction
     currentOperation = "complete replacement transaction";
@@ -2495,7 +2495,7 @@ email || "");
                   Email={NewHCPMail}
                 />
                      
-                 <OTPCard
+                 {/* <OTPCard
                   recipient="NEWHCPCLIENT"
                   name={clientName}
                   mode={otpModes.NEWHCPCLIENT}
@@ -2513,7 +2513,7 @@ email || "");
                   onTechnicalIssue={() => handleTechnicalIssue("NEWHCPCLIENT")}
                   Patient_PhoneNumber={data.Patient_PhoneNumber}
                          Email={GetEmail(users,Client_Id)}
-                />
+                /> */}
                   </div>
                                                           )}
                                                          </div>
@@ -3149,7 +3149,7 @@ email || "");
     disabled={
       isReplacementUpdating ||
       otp.HCA.verified !== true ||
-      otp.CLIENT.verified !== true
+      otp.CLIENT.verified !== true||!endTime
     }
     className="w-full sm:w-auto px-7 py-3 rounded-xl bg-[#145DA0] hover:bg-[#0F4C81] text-white font-semibold text-sm shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50"
   >

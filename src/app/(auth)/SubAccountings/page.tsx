@@ -26,6 +26,7 @@ export default function AccountingSub(){
         const [showPermissionPopup, setShowPermissionPopup] = useState(false);
           const [LoginEmailPop,setLoginEmailPop]=useState(false)
           const [isNavigating, setIsNavigating] = useState(false);
+          const authenticatedUser = useSelector((state: any) => state.authenticatedUser);
  const [loadingMessage, setLoadingMessage] = useState<any>("");
 
   const loggedInEmail = useSelector((state: any) => state.LoggedInEmail)
@@ -111,14 +112,44 @@ const handleLogout = () => {
     dispatch(UpdateUserType(""));
    
 }
-  const canAccessTab = useCallback(
-    (tab: string, email: string | null) => {
-      if (!email) return false;
-      if (TAB_ACCESS_CONTROL.ALL?.includes(email)) return true;
-      return TAB_ACCESS_CONTROL[tab]?.includes(email);
-    },
-    []
-  );
+
+const normalizeTab = (value: string) => {
+  const normalized = value.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  const aliases: Record<string, string> = {
+    staffattendece: "staffattendance",
+    staffmanagement: "staffmanagement",
+  };
+
+  return aliases[normalized] || normalized;
+};
+
+const canAccessTab = useCallback(
+  (tab: string, email: string | null) => {
+    if (!authenticatedUser) return false;
+
+    // Staff permissions
+    if (authenticatedUser.accountType === "staff") {
+      const allowedTabs = [
+        ...(authenticatedUser.accessTabs?.general ?? []),
+        ...(authenticatedUser.accessTabs?.accounting ?? []),
+      ];
+
+      return allowedTabs.some(
+        (allowed: string) =>
+          normalizeTab(allowed) === normalizeTab(tab)
+      );
+    }
+
+    // Existing Registration permissions
+    if (!email) return false;
+
+    if (TAB_ACCESS_CONTROL.ALL?.includes(email)) return true;
+
+    return TAB_ACCESS_CONTROL[tab]?.includes(email) ?? false;
+  },
+  [authenticatedUser]
+);
 
    
 const navigationLock = useRef(false);

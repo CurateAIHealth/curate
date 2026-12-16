@@ -25,6 +25,14 @@ case "UpdateUserInformation":
 }
 }
 
+export const UserRole=(state:any="",action:any)=>{
+switch(action.type){
+case "UpdateTabAccess":
+    return action.payload;
+    default:
+        return state
+}}
+
 
 export const LoadingClient= (state:any="",action:any)=>{
     switch(action.type){

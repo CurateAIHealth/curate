@@ -3906,3 +3906,120 @@ export const GetBenchList = async () => {
     };
   }
 };
+
+
+
+
+
+export const RefundDetailsfromDB = async (data: any) => {
+  try {
+    const client = await clientPromise;
+    const db = client.db("CurateInformation");
+    const collection = db.collection("Invoices");
+
+    const result = await collection
+      .aggregate([
+        {
+          $match: {
+            ClienId: data.ClientId,
+          },
+        },
+        {
+          $group: {
+            _id: null,
+
+            // Total invoice amount
+            TotalClientAmount: {
+              $sum: {
+                $convert: {
+                  input: "$RoundedTotal",
+                  to: "double",
+                  onError: 0,
+                  onNull: 0,
+                },
+              },
+            },
+
+            // Total outstanding amount
+            TotalDue: {
+              $sum: {
+                $convert: {
+                  input: "$balanceDue",
+                  to: "double",
+                  onError: 0,
+                  onNull: 0,
+                },
+              },
+            },
+
+            // Total amount received from transactions
+            TotalPaid: {
+              $sum: {
+                $reduce: {
+                  input: {
+                    $ifNull: ["$Trasaction", []],
+                  },
+                  initialValue: 0,
+                  in: {
+                    $add: [
+                      "$$value",
+                      {
+                        $convert: {
+                          input: "$$this.amount",
+                          to: "double",
+                          onError: 0,
+                          onNull: 0,
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+
+            TotalInvoices: {
+              $sum: 1,
+            },
+          },
+        },
+        {
+          $project: {
+            _id: 0,
+            TotalClientAmount: 1,
+            TotalPaid: 1,
+            TotalDue: 1,
+            TotalInvoices: 1,
+          },
+        },
+      ])
+      .toArray();
+
+    const summary = result[0] || {
+      TotalClientAmount: 0,
+      TotalPaid: 0,
+      TotalDue: 0,
+      TotalInvoices: 0,
+    };
+
+    // Refund amount decided by admin
+    const TotalRefund = Math.max(
+      0,
+      Number(data.RefundAmount) || 0
+    );
+
+    const refundDetails = {
+      ...summary,
+      TotalRefund,
+    };
+
+    console.log("RefundDetailsfromDB:", refundDetails);
+
+    return refundDetails;
+  } catch (error) {
+    console.error("RefundDetailsfromDB Error:", error);
+
+    throw new Error(
+      "Failed to fetch refund details from the database."
+    );
+  }
+};
