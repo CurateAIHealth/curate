@@ -47,6 +47,7 @@ import {
   UpdateClient,
   UpdatedDashBoardNumbers,
   UpdateRefresh,
+  UpdateTabAccess,
   UpdateTimeStamp,
   UpdateUserInformation,
   UpdateUserType,
@@ -213,6 +214,7 @@ const run = useCallback(async () => {
     const user = data.user;
 
     setAuthenticatedUser(user);
+    dispatch(UpdateTabAccess(user));
 
     // Common information for both account types
     dispatch(CurrentLoginUser(user.email));
