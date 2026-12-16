@@ -139,7 +139,7 @@ const [loadingMessage, setLoadingMessage] = useState<any>("");
   const options = ["Stay In", "Long Day", "Long Night"];
     const Weightoptions = ["Actual", "Reported", "Estimated"];
   const [filteredLeads, setFilteredLeads] = useState<string[]>([])
-  
+  const ImportedInformationOfCallEnquiry = useSelector((state: any) => state.NotificationCallEnquiryInformation)
    const loggedInEmail = useSelector((state: any) => state.LoggedInEmail)
   const [showServiceSuggestions, setShowServiceSuggestions] = useState(false);
 const [showSkillsView, setSkillsView] = useState(false);
