@@ -163,7 +163,7 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
           </button>
         </form>
 
-      
+        
           <div className="text-sm text-center text-gray-700 mt-4">
             Forgot Your Password?{' '}
             <button
@@ -173,16 +173,8 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
               Reset Password
             </button>
           </div>
-          {/* <div className="text-sm text-gray-700 mt-4">
-            Don't have an account?{' '}
-            <button
-              onClick={handleRegisterRedirect}
-              className="text-[#50c896] font-semibold hover:underline hover:cursor-pointer"
-            >
-              Register here
-            </button>
-          </div> */}
-       
+          
+      
       </section>
     </main>}
     </div>
