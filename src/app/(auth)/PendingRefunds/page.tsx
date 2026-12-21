@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Search,
@@ -23,6 +23,7 @@ import {
   List,
   Minimize2,
   Info,
+  Send,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
@@ -38,12 +39,15 @@ import { LoadingData } from "@/Components/Loading/page";
 import { IndianStates, teams } from "@/Lib/Content";
 import EmptyState from "@/Components/NoDeployments/page";
 import axios from "axios";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
 
 type RefundStatus =
   | "Pending Refund"
   | "Partially Refunded"
   | "Completed Refund"
   | "No Refund";
+type RefundProcessingStatus = "Pending" | "Completed";
 
 const REFUND_STATUS_OPTIONS = [
   "All",
@@ -163,10 +167,10 @@ const getRefundStatus = (record: any): RefundStatus => {
 };
 
 const statusClasses: Record<RefundStatus, string> = {
-  "Pending Refund": "border-amber-200 bg-amber-50 text-amber-700",
-  "Partially Refunded": "border-blue-200 bg-blue-50 text-blue-700",
-  "Completed Refund": "border-emerald-200 bg-emerald-50 text-emerald-700",
-  "No Refund": "border-slate-200 bg-slate-100 text-slate-600",
+  "Pending Refund": "border-[#fde68a] bg-[#fffbeb] text-[#b45309]",
+  "Partially Refunded": "border-[#bfdbfe] bg-[#eff6ff] text-[#1d4ed8]",
+  "Completed Refund": "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]",
+  "No Refund": "border-[#e2e8f0] bg-[#f1f5f9] text-[#475569]",
 };
 
 const statusIcon = (status: RefundStatus) => {
@@ -192,7 +196,7 @@ function DayBadge({ status }: { status: any }) {
   if (status === "P"||status === "Present") {
     return (
       <Wrapper>
-        <span className="inline-flex items-center justify-center w-8 h-8 text-xs font-semibold rounded-full border-2 text-emerald-600 bg-white shadow-sm">
+        <span className="inline-flex items-center justify-center w-8 h-8 text-xs font-semibold rounded-full border-2 text-[#059669] bg-[#ffffff] shadow-sm">
        P
         </span>
       </Wrapper>
@@ -202,8 +206,8 @@ function DayBadge({ status }: { status: any }) {
   if (status === "HP"||status === "Half Day") {
     return (
       <Wrapper>
-        <div className="relative w-8 h-8 rounded-full border-2 border-emerald-500 overflow-hidden shadow-sm flex items-center justify-center text-[10px] font-semibold text-emerald-600">
-          <div className="absolute left-0 top-0 w-1/2 h-full bg-emerald-500" />
+        <div className="relative w-8 h-8 rounded-full border-2 border-[#10b981] overflow-hidden shadow-sm flex items-center justify-center text-[10px] font-semibold text-[#059669]">
+          <div className="absolute left-0 top-0 w-1/2 h-full bg-[#10b981]" />
           <span className="relative z-10">HP</span>
         </div>
       </Wrapper>
@@ -213,7 +217,7 @@ function DayBadge({ status }: { status: any }) {
   if (status === "A"||status === "Absent") {
     return (
       <Wrapper>
-        <span className="inline-flex items-center justify-center w-8 h-8 text-xs font-semibold rounded-full border-2 border-rose-600 text-rose-600 bg-white shadow-sm">
+        <span className="inline-flex items-center justify-center w-8 h-8 text-xs font-semibold rounded-full border-2 border-[#e11d48] text-[#e11d48] bg-[#ffffff] shadow-sm">
           {status}
         </span>
       </Wrapper>
@@ -223,7 +227,7 @@ function DayBadge({ status }: { status: any }) {
   if (status === "NA") {
     return (
       <Wrapper>
-        <span className="inline-flex items-center justify-center w-8 h-8 text-xs font-semibold rounded-full border-2 border-gray-500 text-gray-600 bg-white shadow-sm">
+        <span className="inline-flex items-center justify-center w-8 h-8 text-xs font-semibold rounded-full border-2 border-[#6b7280] text-[#4b5563] bg-[#ffffff] shadow-sm">
           {status}
         </span>
       </Wrapper>
@@ -232,7 +236,7 @@ function DayBadge({ status }: { status: any }) {
 
   return (
     <Wrapper>
-      <span className="inline-flex items-center justify-center w-8 h-8 text-xs font-semibold rounded-full border border-gray-400 text-gray-500 bg-white shadow-sm">
+      <span className="inline-flex items-center justify-center w-8 h-8 text-xs font-semibold rounded-full border border-[#9ca3af] text-[#6b7280] bg-[#ffffff] shadow-sm">
         {status}
       </span>
     </Wrapper>
@@ -263,23 +267,23 @@ function KpiCard({
   tone: "teal" | "blue" | "amber" | "green" | "slate" | "violet";
 }) {
   const tones = {
-    teal: "bg-teal-50 text-teal-700 ring-teal-100",
-    blue: "bg-blue-50 text-blue-700 ring-blue-100",
-    amber: "bg-amber-50 text-amber-700 ring-amber-100",
-    green: "bg-emerald-50 text-emerald-700 ring-emerald-100",
-    slate: "bg-slate-100 text-slate-700 ring-slate-200",
-    violet: "bg-violet-50 text-violet-700 ring-violet-100",
+    teal: "bg-[#f0fdfa] text-[#0f766e] ring-[#ccfbf1]",
+    blue: "bg-[#eff6ff] text-[#1d4ed8] ring-[#dbeafe]",
+    amber: "bg-[#fffbeb] text-[#b45309] ring-[#fef3c7]",
+    green: "bg-[#ecfdf5] text-[#047857] ring-[#d1fae5]",
+    slate: "bg-[#f1f5f9] text-[#334155] ring-[#e2e8f0]",
+    violet: "bg-[#f5f3ff] text-[#6d28d9] ring-[#ede9fe]",
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="rounded-2xl border border-[#e2e8f0] bg-[#ffffff] p-4 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-slate-500">{title}</p>
-          <p className="mt-2 break-words text-2xl font-bold tracking-tight text-slate-900">
+          <p className="text-xs font-medium text-[#64748b]">{title}</p>
+          <p className="mt-2 break-words text-2xl font-bold tracking-tight text-[#0f172a]">
             {value}
           </p>
-          <p className="mt-1 text-[11px] text-slate-400">{helper}</p>
+          <p className="mt-1 text-[11px] text-[#94a3b8]">{helper}</p>
         </div>
         <div
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${tones[tone]}`}
@@ -289,6 +293,97 @@ function KpiCard({
       </div>
     </div>
   );
+}
+
+const PDF_UNSUPPORTED_COLOR_FUNCTION = /\b(?:lab|lch|color-mix|device-cmyk)\s*\(/i;
+
+function normalizePdfColorValue(value: string, doc: Document): string {
+  // html2canvas does not consistently parse these interpolation color spaces.
+  let result = value.replace(
+    /\s+in\s+(?:srgb-linear|srgb|lab|lch|hsl|hwb|xyz(?:-d\d+)?)(?:\s+(?:shorter|longer|increasing|decreasing)\s+hue)?/gi,
+    ""
+  );
+  const functionPattern = /\b(lab|lch|color-mix|device-cmyk)\s*\(/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = functionPattern.exec(result))) {
+    const openingIndex = result.indexOf("(", match.index);
+    let depth = 0;
+    let closingIndex = -1;
+
+    for (let index = openingIndex; index < result.length; index += 1) {
+      if (result[index] === "(") depth += 1;
+      else if (result[index] === ")") {
+        depth -= 1;
+        if (depth === 0) {
+          closingIndex = index;
+          break;
+        }
+      }
+    }
+    if (closingIndex < 0) break;
+
+    const expression = result.slice(match.index, closingIndex + 1);
+    const probe = doc.createElement("span");
+    probe.style.color = expression;
+    let replacement = "";
+
+    if (probe.style.color) {
+      (doc.body || doc.documentElement).appendChild(probe);
+      const computed = doc.defaultView?.getComputedStyle(probe).color || "";
+      if (computed && !PDF_UNSUPPORTED_COLOR_FUNCTION.test(computed)) {
+        replacement = computed;
+      }
+      probe.remove();
+    }
+
+    // Canvas parsing provides a fallback for color syntaxes accepted by the
+    // browser but not exposed as a resolved color through computed styles.
+    if (!replacement) {
+      const context = doc.createElement("canvas").getContext("2d");
+      if (context) {
+        context.fillStyle = expression;
+        const canvasColor = context.fillStyle;
+        if (
+          canvasColor &&
+          canvasColor !== expression &&
+          !PDF_UNSUPPORTED_COLOR_FUNCTION.test(canvasColor)
+        ) {
+          replacement = canvasColor;
+        }
+      }
+    }
+
+    if (replacement) {
+      result = result.slice(0, match.index) + replacement + result.slice(closingIndex + 1);
+      functionPattern.lastIndex = match.index + replacement.length;
+    } else {
+      functionPattern.lastIndex = closingIndex + 1;
+    }
+  }
+
+  return result;
+}
+
+function normalizePdfCloneColors(root: HTMLElement): void {
+  const doc = root.ownerDocument;
+  const elements = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))];
+
+  elements.forEach((element) => {
+    const computed = doc.defaultView?.getComputedStyle(element);
+    if (!computed) return;
+
+    // Walk computed declarations (rather than changing Tailwind styles in the
+    // live UI) so colors in gradients, shadows, borders, and text are covered.
+    for (let index = 0; index < computed.length; index += 1) {
+      const property = computed[index];
+      const value = computed.getPropertyValue(property);
+      if (!PDF_UNSUPPORTED_COLOR_FUNCTION.test(value)) continue;
+
+      const normalized = normalizePdfColorValue(value, doc);
+      if (normalized !== value) element.style.setProperty(property, normalized);
+    }
+  });
 }
 
 export default function RefundManagementPage() {
@@ -308,11 +403,23 @@ const [EndDate,setEndDate]=useState()
 const [ImpServiceCharge,setImpServiceCharge]=useState(0)
   const [attendanceError, setAttendanceError] = useState("");
   const [ClientAttendanceInfo,setClientAttendanceInfo]=useState<any>()
+  const refundPdfRef = useRef<HTMLDivElement>(null);
+
+const [isSendingPaymentEmail, setIsSendingPaymentEmail] =
+  useState(false);
+
+const [paymentEmailMessage, setPaymentEmailMessage] =
+  useState("");
   const [isAttendanceLoading, setIsAttendanceLoading] = useState<any | null>(null);
   const [FetchedInfo, setFetchedInfo] = useState<any[]>([]);
+  const [updatingRefundStatusKey, setUpdatingRefundStatusKey] = useState("");
+  const [refundProcessingStatusMessages, setRefundProcessingStatusMessages] =
+    useState<Record<string, { message: string; success: boolean }>>({});
   const [isChecking, setIsChecking] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [isCreatingRefund, setIsCreatingRefund] = useState(false);
+const [refundCreationMessage, setRefundCreationMessage] = useState("");
   const [search, setSearch] = useState("");
   const [refundStatusFilter, setRefundStatusFilter] =
     useState<(typeof REFUND_STATUS_OPTIONS)[number]>("All");
@@ -325,7 +432,7 @@ const [ImpServiceCharge,setImpServiceCharge]=useState(0)
   const [showOptions, setShowOptions] = useState(false);
   const [selectedRefund, setSelectedRefund] = useState<any>(null);
   const [showDetails, setShowDetails] = useState(false);
-  
+  const [settlementFilter, setSettlementFilter] = useState("All");
   const [ShowUpdateAttendece, SetShowUpdateAttendece] = useState(false)
       const [AttenseceInformation, setAttenseceInformation] = useState<any>()
          const [AbsentReason, setAbsentReason] = useState("")
@@ -338,6 +445,81 @@ const [ImpServiceCharge,setImpServiceCharge]=useState(0)
   const RegUserInfo = useSelector((state: any) => state.AdminUsers);
   const Router = useRouter();
   const pageSize = 10;
+
+  const getRefundProcessingStatusKey = (item: any) =>
+    `${item?.ClientId ?? item?.ClienId ?? item?.Client_Id ?? item?.ClientID ?? ""}-${getDateKey(
+      item?.ServiceStartDate ?? item?.SeriviceStartDate ?? item?.StartDate ?? item?.DeployDate
+    )}`;
+
+  const updateRefundProcessingStatus = async (
+    item: any,
+    nextStatus: RefundProcessingStatus
+  ) => {
+    const clientId =
+      item?.ClientId ?? item?.ClienId ?? item?.Client_Id ?? item?.ClientID;
+    const serviceStartDate =
+      item?.ServiceStartDate ?? item?.SeriviceStartDate ?? item?.StartDate ?? item?.DeployDate;
+    const key = getRefundProcessingStatusKey(item);
+
+    if (!clientId || !serviceStartDate || !["Pending", "Completed"].includes(nextStatus)) {
+      setRefundProcessingStatusMessages((current) => ({
+        ...current,
+        [key]: { message: "Client ID or service start date is missing.", success: false },
+      }));
+      return;
+    }
+
+    setUpdatingRefundStatusKey(key);
+    setRefundProcessingStatusMessages((current) => {
+      const updated = { ...current };
+      delete updated[key];
+      return updated;
+    });
+
+    try {
+      const response = await axios.post("/api/Invoice/UpdateRefundProcessingStatus", {
+        Client_Id: clientId,
+        ServiceStartDate: serviceStartDate,
+        RefundProcessingStatus: nextStatus,
+      });
+
+      if (response?.data?.success !== true) {
+        throw new Error(
+          response?.data?.message || "Unable to update refund processing status."
+        );
+      }
+
+      setFetchedInfo((current) =>
+        current.map((record: any) => {
+          const recordClientId =
+            record?.ClientId ?? record?.ClienId ?? record?.Client_Id ?? record?.ClientID;
+          const recordStartDate =
+            record?.ServiceStartDate ?? record?.SeriviceStartDate ?? record?.StartDate ?? record?.DeployDate;
+          return String(recordClientId) === String(clientId) &&
+            getDateKey(recordStartDate) === getDateKey(serviceStartDate)
+            ? { ...record, RefundProcessingStatus: nextStatus }
+            : record;
+        })
+      );
+      setRefundProcessingStatusMessages((current) => ({
+        ...current,
+        [key]: { message: "Status updated successfully.", success: true },
+      }));
+    } catch (error: any) {
+      setRefundProcessingStatusMessages((current) => ({
+        ...current,
+        [key]: {
+          message:
+            error?.response?.data?.message ||
+            error?.message ||
+            "Unable to update refund processing status.",
+          success: false,
+        },
+      }));
+    } finally {
+      setUpdatingRefundStatusKey("");
+    }
+  };
 
   const getTeamNumber = useCallback(
     (clientId: any) => {
@@ -365,17 +547,26 @@ const [ImpServiceCharge,setImpServiceCharge]=useState(0)
           monthFilter,
           yearFilter
         );
-
-        const refundRecords = Array.isArray(response)
-          ? response.filter(
-              (item: any) =>
-                Number(item?.RefundAmount || 0) > 0 ||
-                Boolean(item?.RefundDate) ||
-                Number(item?.RefundDays || 0) > 0 ||
-                (Array.isArray(item?.HACAttendeceforRefund) &&
-                  item.HACAttendeceforRefund.length > 0)
-            )
-          : [];
+const refundRecords = Array.isArray(response)
+  ? response
+      .filter(
+        (item: any) =>
+          Number(item?.RefundAmount || 0) > 0 ||
+          Boolean(item?.RefundDate) ||
+          Number(item?.RefundDays || 0) > 0 ||
+          (Array.isArray(item?.HACAttendeceforRefund) &&
+            item.HACAttendeceforRefund.length > 0)
+      )
+      .map((item: any) => ({
+        ...item,
+        RefundProcessingStatus:
+          item?.RefundProcessingStatus === "Completed" ? "Completed" : "Pending",
+        TotalDue: Number(item?.TotalDue || 0),
+        TotalRefund: Number(item?.TotalRefund || 0),
+        FinalClientDue: Number(item?.FinalClientDue || 0),
+        SettlementStatus: item?.SettlementStatus || "Settled",
+      }))
+  : [];
 
         setFetchedInfo(refundRecords);
       } catch (error) {
@@ -398,6 +589,251 @@ const [ImpServiceCharge,setImpServiceCharge]=useState(0)
     refreshRefunds(true);
   }, [monthFilter, yearFilter, RegUserInfo, Router, refreshRefunds]);
 
+const handleNotifyClientToPay = async () => {
+  console.log("[Notify Client] Handler started");
+
+  if (!pendingRefundClient || !pendingRefundDetails) {
+    setPaymentEmailMessage("Refund details are unavailable.");
+    return;
+  }
+
+  if (!loggedInEmail) {
+    setPaymentEmailMessage("Your email address is unavailable.");
+    return;
+  }
+
+
+  try {
+    setIsSendingPaymentEmail(true);
+    setPaymentEmailMessage("");
+
+  const element = document.getElementById("RefundInvoice");
+
+if (!element) {
+  throw new Error("Refund invoice HTML not found.");
+}
+
+const { default: html2pdf } = await import("html2pdf.js");
+
+const pdfBlob: Blob = await html2pdf()
+  .from(element)
+  .set({
+    margin: 10,
+    filename: `Refund-pdf`,
+    html2canvas: {
+      scale: 2,
+      useCORS: true,
+      allowTaint: false,
+      logging: false,
+      backgroundColor: "#ffffff",
+    },
+    jsPDF: {
+      unit: "mm",
+      format: "a4",
+      orientation: "portrait",
+    },
+  })
+  .outputPdf("blob");
+
+if (pdfBlob.size < 5000) {
+  throw new Error("Generated PDF appears empty. Please check the PDF content.");
+}
+
+    if (!pdfBlob || pdfBlob.size === 0) {
+      throw new Error("PDF generation failed.");
+    }
+
+    console.log("[Notify Client] PDF generated:", {
+      size: `${(pdfBlob.size / 1024).toFixed(2)} KB`,
+      type: pdfBlob.type,
+    });
+
+    // Convert PDF Blob to Base64
+  const base64 = await new Promise<string>(
+        (resolve, reject) => {
+          const reader = new FileReader();
+
+          reader.readAsDataURL(pdfBlob);
+
+          reader.onloadend = () => {
+            if (reader.result) {
+              resolve(reader.result as string);
+            } else {
+              reject(
+                new Error(
+                  "Failed to convert PDF to Base64"
+                )
+              );
+            }
+          };
+
+          reader.onerror = () => {
+            reject(new Error("FileReader error"));
+          };
+        }
+      );
+
+    if (!base64) {
+      throw new Error("PDF Base64 conversion failed.");
+    }
+
+    const clientName =
+      pendingRefundClient.ClientName ||
+      pendingRefundClient.PatientName ||
+      "Client";
+
+    const payableAmount =
+      Number(pendingRefundDetails.TotalDue || 0) -
+      Number(pendingRefundDetails.TotalRefund || 0);
+
+    // Prepare email payload
+    const mailPayload = {
+      to: "tsiddu805@gmail.com",
+      subject: `Refund Settlement - ${clientName}`,
+      html: `
+        <div style="font-family:Arial,sans-serif;color:#334155;padding:20px;">
+          <h2 style="color:#0f766e;">Curate Health Services</h2>
+
+          <p>Hello,</p>
+
+          <p>
+            Please find the attached Refund Settlement and
+            Client Payment Summary.
+          </p>
+
+          <p><strong>Client:</strong> ${clientName}</p>
+
+          <p>
+            <strong>Amount Payable:</strong>
+            ₹${payableAmount.toLocaleString("en-IN")}
+          </p>
+
+          <p>
+            Regards,<br />
+            Curate Health Services
+          </p>
+        </div>
+      `,
+       pdfBase64: base64.split(",")[1],
+      fileName: `Refund-${clientName}.pdf`,
+    };
+
+   console.log("Email Payload:", mailPayload);
+
+    // Send email with PDF attachment
+    console.log("[Notify Client] MAIL API: Request starting");
+
+    const response = await axios.post(
+      "/api/MailSend",
+      {
+      to: mailPayload.to,
+        subject: mailPayload.subject,
+        html: mailPayload.html,
+         pdfBase64: base64.split(",")[1],
+      fileName: `Refund-${clientName}.pdf`,
+      },
+    
+    );
+
+    console.log("[Notify Client] MAIL API: Response received", {
+      status: response.status,
+      data: response.data,
+    });
+
+    if (!response.data?.success) {
+      throw new Error(
+        response.data?.error || "Email sending failed."
+      );
+    }
+
+    console.log("[Notify Client] Email sent successfully.");
+
+    setPaymentEmailMessage(
+      `Email sent successfully to ${mailPayload.to}!`
+    );
+
+  } catch (error: any) {
+    console.error("[Notify Client] Email error:", {
+      message: error?.message,
+      status: error?.response?.status,
+      data: error?.response?.data,
+      code: error?.code,
+    });
+
+    setPaymentEmailMessage(
+      error?.response?.data?.error ||
+      error?.message ||
+      "Unable to send email."
+    );
+
+  } finally {
+    setIsSendingPaymentEmail(false);
+  }
+};
+
+
+const handleProcessRefundToClient = async () => {
+  if (!pendingRefundClient || !pendingRefundDetails) {
+    setRefundCreationMessage("Refund details are unavailable.");
+    return;
+  }
+
+  const totalDue = Number(pendingRefundDetails.TotalDue || 0);
+  const totalRefund = Number(pendingRefundDetails.TotalRefund || 0);
+
+  const finalClientDue = totalDue - totalRefund;
+  const refundAmount = Math.abs(finalClientDue);
+
+  if (finalClientDue >= 0) {
+    setRefundCreationMessage(
+      "No refund is payable to the client."
+    );
+    return;
+  }
+
+  try {
+    setIsCreatingRefund(true);
+    setRefundCreationMessage("");
+console.log("Processing refund with details:", {
+      pendingRefundClient,
+      pendingRefundDetails,
+      reason: "Refund payable after invoice settlement",
+      createdBy: loggedInEmail,
+    });
+    const response = await axios.post(
+      "/api/Refund/CreatePendingRefundAccount",
+      {
+        pendingRefundClient,
+        pendingRefundDetails,
+        amount: pendingRefundClient.TotalRefund,
+        reason: "Refund payable after invoice settlement",
+        createdBy: loggedInEmail,
+      }
+    );
+
+    if (response.data?.success !== true) {
+      throw new Error(
+        response.data?.message || "Refund creation failed."
+      );
+    }
+
+    setRefundCreationMessage(
+      `Refund request created successfully.`
+    );
+
+  } catch (error: any) {
+    console.error("Process Refund Error:", error);
+
+    setRefundCreationMessage(
+      error?.response?.data?.message ||
+      error?.message ||
+      "Unable to create refund request."
+    );
+  } finally {
+    setIsCreatingRefund(false);
+  }
+};
+
   const getAdvanceFilterData = async () => {
     if (!fromDate || !toDate) {
       setFilterMessage("Please select both From Date and To Date.");
@@ -418,14 +854,31 @@ const [ImpServiceCharge,setImpServiceCharge]=useState(0)
       );
 
       const refundRecords = Array.isArray(response)
-        ? response.filter(
-            (item: any) =>
-              Number(item?.RefundAmount || 0) > 0 ||
-              Boolean(item?.RefundDate) ||
-              Number(item?.RefundDays || 0) > 0 ||
-              (Array.isArray(item?.HACAttendeceforRefund) &&
-                item.HACAttendeceforRefund.length > 0)
-          )
+        ? response
+            .filter(
+              (item: any) =>
+                Number(item?.RefundAmount || 0) > 0 ||
+                Boolean(item?.RefundDate) ||
+                Number(item?.RefundDays || 0) > 0 ||
+                (Array.isArray(item?.HACAttendeceforRefund) &&
+                  item.HACAttendeceforRefund.length > 0)
+            )
+            .map((item: any) => ({
+              ...item,
+              RefundProcessingStatus:
+                item?.RefundProcessingStatus === "Completed" ? "Completed" : "Pending",
+              TotalDue:
+                item?.TotalDue != null ? Number(item.TotalDue) || 0 : undefined,
+              TotalRefund:
+                item?.TotalRefund != null
+                  ? Number(item.TotalRefund) || 0
+                  : undefined,
+              FinalClientDue:
+                item?.FinalClientDue != null
+                  ? Number(item.FinalClientDue) || 0
+                  : undefined,
+              SettlementStatus: item?.SettlementStatus || "Not Available",
+            }))
         : [];
 
       setFetchedInfo(refundRecords);
@@ -634,6 +1087,15 @@ const EditAttendence = async (): Promise<void> => {
           // Recalculated financial details
           ServiceBill,
           RefundAmount: ClientRefundAmount,
+          TotalRefund: ClientRefundAmount,
+          FinalClientDue:
+            Number(invoice?.TotalDue || 0) - ClientRefundAmount,
+          SettlementStatus:
+            Number(invoice?.TotalDue || 0) - ClientRefundAmount > 0
+              ? "Client Due"
+              : Number(invoice?.TotalDue || 0) - ClientRefundAmount < 0
+                ? "Company Due"
+                : "Settled",
 
           // Updated attendance records
           HACAttendeceforRefund: updatedAttendance,
@@ -677,6 +1139,15 @@ const EditAttendence = async (): Promise<void> => {
         RefundDays,
         ServiceBill,
         RefundAmount: ClientRefundAmount,
+        TotalRefund: ClientRefundAmount,
+        FinalClientDue:
+          Number(previous?.TotalDue || 0) - ClientRefundAmount,
+        SettlementStatus:
+          Number(previous?.TotalDue || 0) - ClientRefundAmount > 0
+            ? "Client Due"
+            : Number(previous?.TotalDue || 0) - ClientRefundAmount < 0
+              ? "Company Due"
+              : "Settled",
         HACAttendeceforRefund: updatedAttendance,
       };
 
@@ -791,6 +1262,19 @@ HCA_Id:AttenseceInformation.HCA_Id
         RefundAmount: Number(item?.RefundAmount || 0),
         RefundDays: Number(item?.RefundDays || 0),
         RefundDate: item?.RefundDate || "",
+        TotalDue:
+          item?.TotalDue != null ? Number(item.TotalDue) || 0 : undefined,
+        TotalRefund:
+          item?.TotalRefund != null
+            ? Number(item.TotalRefund) || 0
+            : undefined,
+        FinalClientDue:
+          item?.FinalClientDue != null
+            ? Number(item.FinalClientDue) || 0
+            : undefined,
+        SettlementStatus: item?.SettlementStatus || "Not Available",
+        RefundProcessingStatus:
+          item?.RefundProcessingStatus === "Completed" ? "Completed" : "Pending",
         HACAttendeceforRefund: Array.isArray(item?.HACAttendeceforRefund)
           ? item.HACAttendeceforRefund
           : [],
@@ -827,6 +1311,13 @@ HCA_Id:AttenseceInformation.HCA_Id
 
         return monthMatches && yearMatches;
       });
+    }
+
+    // Settlement filter applies to both normal and advanced date results.
+    if (settlementFilter !== "All") {
+      data = data.filter(
+        (item: any) => item.SettlementStatus === settlementFilter
+      );
     }
 
     // Client name and client ID search.
@@ -874,6 +1365,7 @@ HCA_Id:AttenseceInformation.HCA_Id
     yearFilter,
     search,
     refundStatusFilter,
+    settlementFilter,
     SelectedServiceStates,
     activeTeam,
   ]);
@@ -899,6 +1391,7 @@ HCA_Id:AttenseceInformation.HCA_Id
   }, [
     search,
     refundStatusFilter,
+    settlementFilter,
     SelectedServiceStates,
     activeTeam,
     monthFilter,
@@ -1079,22 +1572,22 @@ const GetClientAttendance = async (item: any) => {
   }
 };
 
-  const handleDashboardNavigation = () => Router.push("/DashBoard");
+  const handleDashboardNavigation = () => Router.push("/SubAccountings");
 
   if (isChecking) return <LoadingData />;
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-slate-50 px-3 py-4 text-slate-800 sm:px-5 sm:py-6 lg:px-7">
+    <main className="min-h-screen overflow-x-hidden bg-[#f8fafc] px-3 py-4 text-[#1e293b] sm:px-5 sm:py-6 lg:px-7">
       {ClientAttendanceInfo && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-2 md:p-4">
-          <div className="bg-white w-full sm:w-[90vw] md:w-[80vw] lg:w-[60vw] h-[85vh] sm:h-[82vh] md:h-[80vh] lg:h-[76vh] max-w-4xl rounded-xl shadow-xl overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-50 bg-[rgba(0,0,0,0.50)] flex items-center justify-center p-2 md:p-4">
+          <div className="bg-[#ffffff] w-full sm:w-[90vw] md:w-[80vw] lg:w-[60vw] h-[85vh] sm:h-[82vh] md:h-[80vh] lg:h-[76vh] max-w-4xl rounded-xl shadow-xl overflow-hidden flex flex-col">
       
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-xl flex items-center justify-center shadow">
                   <img
-                    src="/Icons/Curate-logoq.png"
+                    src="/Icons/Curate-logo.png"
                     alt="Company Logo"
                     className="h-6 w-6 object-contain"
                   />
@@ -1107,7 +1600,7 @@ const GetClientAttendance = async (item: any) => {
                       "Client Attendance"}
                   </p>
       
-                  <h2 className="text-lg md:text-xl font-bold text-slate-800">
+                  <h2 className="text-lg md:text-xl font-bold text-[#1e293b]">
                     Client Attendance Dashboard
                   </h2>
       
@@ -1117,7 +1610,7 @@ const GetClientAttendance = async (item: any) => {
       
               <button
                 onClick={() => {setClientAttendanceInfo(null)}}
-                className="p-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition"
+                className="p-2 bg-[#e5e7eb] text-[#374151] rounded-md hover:bg-[#d1d5db] transition"
               >
                 <Minimize2 size={16} />
               </button>
@@ -1184,16 +1677,16 @@ const attendanceRecord =
                     return (
                       <div
                         key={dateKey}
-                        className="rounded-lg border border-gray-200 bg-white shadow-sm flex flex-col items-center justify-center p-1"
+                        className="rounded-lg border border-[#e5e7eb] bg-[#ffffff] shadow-sm flex flex-col items-center justify-center p-1"
                       >
-                        <span className="text-[10px] font-semibold text-gray-500 uppercase">
+                        <span className="text-[10px] font-semibold text-[#6b7280] uppercase">
                           Day {i + 1}
                         </span>
       
                         {AttendecStatus === "-" ? (
                           <>
-                            <div className="rounded-full bg-gray-100 flex items-center justify-center mt-1">
-                              <span className="text-[8px] w-fit font-semibold px-2 py-1 rounded bg-gray-300 text-gray-500">
+                            <div className="rounded-full bg-[#f3f4f6] flex items-center justify-center mt-1">
+                              <span className="text-[8px] w-fit font-semibold px-2 py-1 rounded bg-[#d1d5db] text-[#6b7280]">
                                 Not Marked
                               </span>
                             </div>
@@ -1210,18 +1703,18 @@ const attendanceRecord =
       
                             {UpdatedUser && (
                               <div className="relative group mt-1">
-                                <div className="p-[2px] rounded-full bg-gray-100 hover:bg-gray-200 cursor-pointer">
-                                  <Info className="w-3 h-3 text-gray-500" />
+                                <div className="p-[2px] rounded-full bg-[#f3f4f6] hover:bg-[#e5e7eb] cursor-pointer">
+                                  <Info className="w-3 h-3 text-[#6b7280]" />
                                 </div>
       
-                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block bg-gray-900 text-white text-[10px] px-2 py-2 rounded whitespace-nowrap z-50">
+                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block bg-[#111827] text-[#ffffff] text-[10px] px-2 py-2 rounded whitespace-nowrap z-50">
                                   <div>
                                     Marked by: {UpdatedUser}
                                   </div>
       
                                   {attendanceAbsentReason &&
                                     AttendecStatus !== "P" && (
-                                      <div className="mt-1 border-t border-gray-700 pt-1">
+                                      <div className="mt-1 border-t border-[#374151] pt-1">
                                         Reason: {attendanceAbsentReason}
                                       </div>
                                     )}
@@ -1241,37 +1734,37 @@ const attendanceRecord =
                                 setAttenseceInformation(attendanceRecord)
                               }}
                               className={`text-[8px] px-2 py-[2px] rounded-full mt-1 cursor-pointer ${isFuture 
-                                  ? "bg-gray-100 text-gray-300 cursor-not-allowed"
-                                  : "bg-slate-700 text-white hover:bg-slate-800"
+                                  ? "bg-[#f3f4f6] text-[#d1d5db] cursor-not-allowed"
+                                  : "bg-[#334155] text-[#ffffff] hover:bg-[#1e293b]"
                                 }`}
                             >
                               Edit
                             </span>
                                {ShowUpdateAttendece && (
                                             <div className="fixed inset-0 z-50 flex items-center justify-center ">
-                                              <div className="w-full max-w-sm  bg-white shadow-md">
-                                                <div className="flex items-center justify-between border-b px-2 py-3">
-                                                  <p className="text-base font-semibold text-gray-800">
+                                              <div className="w-full max-w-sm  bg-[#ffffff] shadow-md">
+                                                <div className="flex items-center justify-between border-b border-[#e5e7eb] px-2 py-3">
+                                                  <p className="text-base font-semibold text-[#1f2937]">
                                                     Edit Attendance{EditDate}
                                                   </p>
                             
                                                   <button
                                                     onClick={() => SetShowUpdateAttendece(!ShowUpdateAttendece)}
-                                                    className="flex justify-end cursor-pointer rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-black"
+                                                    className="flex justify-end cursor-pointer rounded-md p-2 text-[#6b7280] hover:bg-[#f3f4f6] hover:text-[#000000]"
                                                   >
                                                     <X size={14} />
                                                   </button>
                                                 </div>
                             
                                                 <div className="px-5 py-4">
-                                                  <label className="mb-2 block text-sm font-medium text-gray-600">
+                                                  <label className="mb-2 block text-sm font-medium text-[#4b5563]">
                                                     Attendance Status{EditDate}
                                                   </label>
                             
                                                   <select
                                                     value={status}
                                                     onChange={(e) => setStatus(e.target.value as any)}
-                                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-black focus:outline-none"
+                                                    className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm focus:border-[#000000] focus:outline-none"
                                                   >
                                                     <option value="">Choose Attendance</option>
                                                     <option value="Present">Present</option>
@@ -1282,7 +1775,7 @@ const attendanceRecord =
                             
                                                 {/* {(status === "Absent" || status === "Half Day") && (
                                                   <div className="mt-3 px-5">
-                                                    <label className="mb-2 block text-sm font-medium text-gray-600">
+                                                    <label className="mb-2 block text-sm font-medium text-[#4b5563]">
                                                       Enter Reason for {status}
                                                     </label>
                             
@@ -1291,14 +1784,14 @@ const attendanceRecord =
                                                       placeholder="Enter reason..."
                                                       value={AbsentReason}
                                                       onChange={(e) => setAbsentReason(e.target.value)}
-                                                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-black focus:outline-none"
+                                                      className="w-full rounded-lg border border-[#d1d5db] px-3 py-2 text-sm focus:border-[#000000] focus:outline-none"
                                                     />
                                                   </div>
                                                 )} */}
                             
                                                 {/* {EditDate !== new Date().toISOString().split("T")[0] && (
                                           <div className="flex flex-col border-b px-5 py-3">
-                                            <label className="text-xs font-semibold text-gray-800">
+                                            <label className="text-xs font-semibold text-[#1f2937]">
                                               Reason for Attendance Edit
                                             </label>
                             
@@ -1307,7 +1800,7 @@ const attendanceRecord =
                                               value={AttendeceEditReason}
                                               placeholder="Enter Here....."
                                               onChange={(e: any) => SetAttendeceEditReason(e.target.value)}
-                                              className="mt-2 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-black focus:outline-none"
+                                              className="mt-2 rounded-lg border border-[#d1d5db] px-3 py-2 text-sm focus:border-[#000000] focus:outline-none"
                                             />
                                           </div>
                                         )} */}
@@ -1317,24 +1810,24 @@ const attendanceRecord =
                                                     <p
                                                       className={`mt-2 text-sm font-medium px-1 py-2 text-xs text-center rounded-lg ${ActionStatusMessage?.includes("success") ||
                                                           ActionStatusMessage?.includes("✅")
-                                                          ? "text-green-700"
-                                                          : "text-red-700"
+                                                          ? "text-[#15803d]"
+                                                          : "text-[#b91c1c]"
                                                         }`}
                                                     >
                                                       {ActionStatusMessage}
                                                     </p>
                                                   )}
                             
-                                                  <div className="flex w-full justify-end gap-2 border-t px-5 py-3">
+                                                  <div className="flex w-full justify-end gap-2 border-t border-[#e5e7eb] px-5 py-3">
                                                     <button
                                                       onClick={() => SetShowUpdateAttendece(!ShowUpdateAttendece)}
-                                                      className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-100"
+                                                      className="rounded-lg px-4 py-2 text-sm text-[#4b5563] hover:bg-[#f3f4f6]"
                                                     >
                                                       Cancel
                                                     </button>
                             
                                                     <button
-                                                      className="rounded-lg bg-black px-5 py-2 text-sm font-medium text-white hover:bg-gray-800"
+                                                      className="rounded-lg bg-[#000000] px-5 py-2 text-sm font-medium text-[#ffffff] hover:bg-[#1f2937]"
                                                       onClick={EditAttendence }
                                                     >
                                                       Save
@@ -1362,20 +1855,20 @@ const attendanceRecord =
       )}
       <div className="mx-auto w-full max-w-[1600px] space-y-4 sm:space-y-5">
         {/* Header */}
-        <header className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+        <header className="flex flex-col gap-4 rounded-2xl border border-[#e2e8f0] bg-[#ffffff] p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setShowOptions((value) => !value)}
-                className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                className="rounded-xl p-2 text-[#64748b] transition hover:bg-[#f1f5f9] hover:text-[#1e293b]"
                 aria-label="Open navigation"
               >
                 <List size={22} />
               </button>
 
               {showOptions && (
-                <div className="absolute left-0 top-12 z-30 w-48 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                <div className="absolute left-0 top-12 z-30 w-48 rounded-xl border border-[#e2e8f0] bg-[#ffffff] p-2 shadow-xl">
                   {[
                     ["Call Enquiry", () => Router.push("/AdminPage")],
                     ["HCP List", () => Router.push("/AdminPage")],
@@ -1391,7 +1884,7 @@ const attendanceRecord =
                         action();
                         setShowOptions(false);
                       }}
-                      className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50 hover:text-teal-700"
+                      className="w-full rounded-lg px-3 py-2 text-left text-sm text-[#475569] hover:bg-[#f8fafc] hover:text-[#0f766e]"
                     >
                       {label}
                     </button>
@@ -1401,16 +1894,16 @@ const attendanceRecord =
             </div>
 
             <img
-              src="https://curate-pearl.vercel.app/Icons/UpdateCurateLogo.png"
+              src="Icons/UpdateCurateLogo.png"
               alt="Curate Health Services"
               className="h-9 w-auto shrink-0 object-contain sm:h-11"
             />
 
             <div className="min-w-0">
-              <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+              <h1 className="text-lg font-bold tracking-tight text-[#0f172a] sm:text-xl">
                 Refund Management
               </h1>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-[#64748b]">
                 Review, track and manage client refunds
               </p>
             </div>
@@ -1418,14 +1911,15 @@ const attendanceRecord =
 
           <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
             {/* Existing Team filter */}
-            <div className="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl bg-slate-100 p-1 lg:max-w-[min(70vw,720px)]">
+            <button onClick={() => Router.push("/PendingProceedRefund")}>Try</button>
+            <div className="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl bg-[#f1f5f9] p-1 lg:max-w-[min(70vw,720px)]">
               <button
                 type="button"
                 onClick={() => setActiveTeam("All")}
                 className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                   activeTeam === "All"
-                    ? "bg-white text-teal-700 shadow-sm"
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-[#ffffff] text-[#0f766e] shadow-sm"
+                    : "text-[#64748b] hover:text-[#1e293b]"
                 }`}
               >
                 All Teams
@@ -1437,8 +1931,8 @@ const attendanceRecord =
                   onClick={() => setActiveTeam(team)}
                   className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                     activeTeam === team
-                      ? "bg-white text-teal-700 shadow-sm"
-                      : "text-slate-500 hover:text-slate-800"
+                      ? "bg-[#ffffff] text-[#0f766e] shadow-sm"
+                      : "text-[#64748b] hover:text-[#1e293b]"
                   }`}
                 >
                   Team {team}
@@ -1449,7 +1943,7 @@ const attendanceRecord =
             <button
               type="button"
               onClick={handleDashboardNavigation}
-              className="w-full shrink-0 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800 lg:w-auto"
+              className="w-full shrink-0 rounded-xl bg-[#0f766e] px-4 py-2.5 text-sm font-semibold text-[#ffffff] shadow-sm transition hover:bg-[#115e59] lg:w-auto"
             >
               Dashboard
             </button>
@@ -1457,26 +1951,26 @@ const attendanceRecord =
         </header>
 
         {/* Preserved Service State, Month and Year filters */}
-        <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm xl:flex-row xl:items-center xl:justify-between">
+        <section className="flex flex-col gap-3 rounded-2xl border border-[#e2e8f0] bg-[#ffffff] p-4 shadow-sm xl:flex-row xl:items-center xl:justify-between">
           <div>
-            <h2 className="text-sm font-semibold text-slate-800">
+            <h2 className="text-sm font-semibold text-[#1e293b]">
               Refund overview
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-[#64748b]">
               Filter refund records by service location, team and service period.
             </p>
           </div>
 
           <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:flex xl:flex-wrap xl:items-center">
-            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-              <MapPin size={15} className="shrink-0 text-slate-400" />
-              <span className="text-xs text-slate-500">Service State</span>
+            <label className="flex items-center gap-2 rounded-xl border border-[#e2e8f0] bg-[#ffffff] px-3 py-2">
+              <MapPin size={15} className="shrink-0 text-[#94a3b8]" />
+              <span className="text-xs text-[#64748b]">Service State</span>
               <select
                 value={SelectedServiceStates}
                 onChange={(event) =>
                   setSelectedServiceStates(event.target.value)
                 }
-                className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-slate-700 outline-none"
+                className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-[#334155] outline-none"
               >
                 <option value="All">All States</option>
                 {IndianStates.map((state: string) => (
@@ -1489,13 +1983,13 @@ const attendanceRecord =
 
             {!isAdvancedFilterActive && (
               <>
-                <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-                  <CalendarDays size={15} className="shrink-0 text-slate-400" />
-                  <span className="text-xs text-slate-500">Month</span>
+                <label className="flex items-center gap-2 rounded-xl border border-[#e2e8f0] bg-[#ffffff] px-3 py-2">
+                  <CalendarDays size={15} className="shrink-0 text-[#94a3b8]" />
+                  <span className="text-xs text-[#64748b]">Month</span>
                   <select
                     value={monthFilter}
                     onChange={(event) => setMonthFilter(event.target.value)}
-                    className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-slate-700 outline-none"
+                    className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-[#334155] outline-none"
                   >
                     <option value="All">All Months</option>
                     {Array.from({ length: 12 }, (_, index) => (
@@ -1508,13 +2002,13 @@ const attendanceRecord =
                   </select>
                 </label>
 
-                <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-                  <CalendarDays size={15} className="shrink-0 text-slate-400" />
-                  <span className="text-xs text-slate-500">Year</span>
+                <label className="flex items-center gap-2 rounded-xl border border-[#e2e8f0] bg-[#ffffff] px-3 py-2">
+                  <CalendarDays size={15} className="shrink-0 text-[#94a3b8]" />
+                  <span className="text-xs text-[#64748b]">Year</span>
                   <select
                     value={yearFilter}
                     onChange={(event) => setYearFilter(event.target.value)}
-                    className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-slate-700 outline-none"
+                    className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-[#334155] outline-none"
                   >
                     <option value="All">All Years</option>
                     {availableYears.map((year) => (
@@ -1533,7 +2027,7 @@ const attendanceRecord =
                 setFilterMessage("");
                 setShowAdvancedFilter(true);
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#e2e8f0] px-3 py-2 text-xs font-semibold text-[#475569] transition hover:border-[#5eead4] hover:bg-[#f0fdfa] hover:text-[#0f766e]"
             >
               <CalendarDays size={15} />
               Date range
@@ -1543,7 +2037,7 @@ const attendanceRecord =
               <button
                 type="button"
                 onClick={resetAdvancedFilter}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#fecdd3] px-3 py-2 text-xs font-semibold text-[#e11d48] transition hover:bg-[#fff1f2]"
               >
                 <RotateCcw size={14} />
                 Reset dates
@@ -1572,83 +2066,71 @@ const attendanceRecord =
         </section>
 
         {/* Search and status controls */}
-        <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <section className="space-y-3 rounded-2xl border border-[#e2e8f0] bg-[#ffffff] p-4 shadow-sm">
           <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
             <div className="relative w-full xl:max-w-md">
               <Search
                 size={17}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#94a3b8]"
               />
               <input
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search client name or client ID..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-100"
+                className="w-full rounded-xl border border-[#e2e8f0] bg-[#f8fafc] py-2.5 pl-10 pr-3 text-sm outline-none transition placeholder:text-[#94a3b8] focus:border-[#14b8a6] focus:bg-[#ffffff] focus:ring-2 focus:ring-[#ccfbf1]"
               />
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-              <span className="text-xs font-medium text-slate-500">
-                Refund status
-              </span>
-              <select
-                value={refundStatusFilter}
-                onChange={(event: any) =>
-                  setRefundStatusFilter(event.target.value)
-                }
-                className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-teal-500 sm:w-auto sm:min-w-[190px]"
-              >
-                {REFUND_STATUS_OPTIONS.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                type="button"
-                onClick={() => refreshRefunds(false)}
-                disabled={isRefreshing}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <RefreshCw
-                  size={14}
-                  className={isRefreshing ? "animate-spin" : ""}
-                />
-                Refresh
-              </button>
-
-          
-            </div>
+         <div className="flex flex-wrap items-center gap-2">
+  {[
+    { label: "All Settlements", value: "All" },
+    { label: "Client Due", value: "Client Due" },
+    { label: "Company Due", value: "Company Due" },
+   
+  ].map((item) => (
+    <button
+      key={item.value}
+      type="button"
+      onClick={() => setSettlementFilter(item.value)}
+      className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${
+        settlementFilter === item.value
+          ? "border-[#2563eb] bg-[#2563eb] text-[#ffffff] shadow-md shadow-[#dbeafe]"
+          : "border-[#e2e8f0] bg-[#ffffff] text-[#475569] hover:border-[#93c5fd] hover:bg-[#eff6ff] hover:text-[#2563eb]"
+      }`}
+    >
+      {item.label}
+    </button>
+  ))}
+</div>
           </div>
 
           
         </section>
 
         {/* Refund table */}
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-2 border-b border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <section className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-[#ffffff] shadow-sm">
+          <div className="flex flex-col gap-2 border-b border-[#e2e8f0] px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-[#0f172a]">
                 Refund records
               </h2>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[#64748b]">
                 Client service and refund details
               </p>
             </div>
-            <span className="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+            <span className="w-fit rounded-full bg-[#f1f5f9] px-3 py-1 text-xs font-semibold text-[#475569]">
               {filteredRefunds.length} records
             </span>
           </div>
 
           {loadError && (
-            <div className="m-4 flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-rose-700">{loadError}</p>
+            <div className="m-4 flex flex-col gap-3 rounded-xl border border-[#fecdd3] bg-[#fff1f2] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-[#be123c]">{loadError}</p>
               <button
                 type="button"
                 onClick={() => refreshRefunds(true)}
-                className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+                className="rounded-lg bg-[#e11d48] px-3 py-2 text-xs font-semibold text-[#ffffff] hover:bg-[#be123c]"
               >
                 Try again
               </button>
@@ -1666,9 +2148,9 @@ const attendanceRecord =
             <>
               {/* Desktop/tablet table */}
               <div className="hidden w-full overflow-x-auto xl:block">
-                <table className="w-full min-w-[1250px] border-collapse text-left">
-                  <thead className="sticky top-0 bg-teal-600">
-                    <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-white">
+                <table className="w-full min-w-[1350px] border-collapse text-left">
+                  <thead className="sticky top-0 bg-[#0d9488]">
+                    <tr className="border-b border-[#e2e8f0] text-[11px] uppercase tracking-wide text-[#ffffff]">
                       <th className="px-4 py-3 font-semibold">Client</th>
                      
                       <th className="px-3 py-3 font-semibold">Service Start</th>
@@ -1683,6 +2165,8 @@ const attendanceRecord =
                       <th className="px-3 py-3 text-right font-semibold">
                         Refund Amount
                       </th>
+                      <th className="px-3 py-3 font-semibold">Settlement</th>
+                      <th className="px-3 py-3 font-semibold">Updated Status</th>
                       <th className="px-3 py-3 font-semibold">Refund Date</th>
                       <th className="px-3 py-3 text-center font-semibold">
                         Attendance
@@ -1692,44 +2176,97 @@ const attendanceRecord =
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-[#f1f5f9]">
                     {paginatedRefunds.map((item: any, index: number) => (
                       <tr
                         key={`${item.ClientId}-${item.ServiceStartDate}-${index}`}
-                        className="transition hover:bg-slate-50/80"
+                        className="transition hover:bg-[rgba(248,250,252,0.80)]"
                       >
                         <td className="max-w-[210px] px-4 py-3">
-                          <p className="truncate text-xs font-semibold text-slate-800">
+                          <p className="truncate text-xs font-semibold text-[#1e293b]">
                             {item.ClientName || "-"}
                           </p>
-                          <p className="mt-1 truncate text-[10px] text-slate-400">
+                          <p className="mt-1 truncate text-[10px] text-[#94a3b8]">
                             {item.PatientName || "-"}
                           </p>
                         </td>
                     
-                        <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-600">
+                        <td className="whitespace-nowrap px-3 py-3 text-xs text-[#475569]">
                           {formatDate(item.ServiceStartDate)}
                         </td>
-                        <td className="px-3 py-3 text-xs text-slate-600">
+                        <td className="px-3 py-3 text-xs text-[#475569]">
                           {item.ServiceState || "-"}
                         </td>
                         <td className="px-3 py-3">
-                          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                          <span className="rounded-full bg-[#f1f5f9] px-2.5 py-1 text-[10px] font-semibold text-[#475569]">
                             {item.Team === "Not Entered"
                               ? item.Team
                               : `Team ${item.Team}`}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-slate-700">
+                        <td className="whitespace-nowrap px-3 py-3 text-right text-xs font-medium text-[#334155]">
                           {formatCurrency(item.TotalServiceAmount)}
                         </td>
-                        <td className="px-3 py-3 text-right text-xs text-slate-600">
+                        <td className="px-3 py-3 text-right text-xs text-[#475569]">
                           {item.RefundDays || 0}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-right text-xs font-bold text-teal-700">
+                        <td className="whitespace-nowrap px-3 py-3 text-right text-xs font-bold text-[#0f766e]">
                           {formatCurrency(item.RefundAmount)}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-xs text-slate-600">
+                        <td className="whitespace-nowrap px-3 py-3">
+                          <span
+                            className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-semibold ${
+                              item.SettlementStatus === "Client Due"
+                                ? "border-[#fde68a] bg-[#fffbeb] text-[#b45309]"
+                                : item.SettlementStatus === "Company Due"
+                                  ? "border-[#fecdd3] bg-[#fff1f2] text-[#be123c]"
+                                  : item.SettlementStatus === "Settled"
+                                    ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]"
+                                    : "border-[#e2e8f0] bg-[#f8fafc] text-[#64748b]"
+                            }`}
+                          >
+                            {item.SettlementStatus || "Not Available"}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          {(() => {
+                            const statusKey = getRefundProcessingStatusKey(item);
+                            const isUpdating = updatingRefundStatusKey === statusKey;
+                            const processingStatus: RefundProcessingStatus =
+                              item.RefundProcessingStatus === "Completed" ? "Completed" : "Pending";
+                            const message = refundProcessingStatusMessages[statusKey];
+                            return (
+                              <div className="min-w-[150px]">
+                                <div className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${
+                                  processingStatus === "Completed"
+                                    ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]"
+                                    : "border-[#fde68a] bg-[#fffbeb] text-[#b45309]"
+                                }`}>
+                                  <span className="text-[10px] font-semibold">{processingStatus}</span>
+                                  <select
+                                    aria-label={`Refund processing status for ${item.ClientName || item.ClientId}`}
+                                    value={processingStatus}
+                                    disabled={isUpdating}
+                                    onChange={(event) =>
+                                      updateRefundProcessingStatus(item, event.target.value as RefundProcessingStatus)
+                                    }
+                                    className="max-w-[84px] cursor-pointer bg-transparent text-[10px] font-semibold outline-none disabled:cursor-not-allowed"
+                                  >
+                                    <option value="Pending">Pending</option>
+                                    <option value="Completed">Completed</option>
+                                  </select>
+                                  {isUpdating && <RefreshCw size={12} className="animate-spin" />}
+                                </div>
+                                {message && (
+                                  <p className={`mt-1 text-[10px] ${message.success ? "text-[#047857]" : "text-[#be123c]"}`}>
+                                    {message.message}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })()}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-3 text-xs text-[#475569]">
                           {formatDate(item.RefundDate)}
                         </td>
                         <td className="whitespace-nowrap px-3 py-3 text-center">
@@ -1738,7 +2275,7 @@ const attendanceRecord =
                             onClick={() => GetClientAttendance(item)}
                             disabled={isAttendanceLoading===item.ClientId}
                             aria-busy={isAttendanceLoading===item.ClientId}
-                            className="group inline-flex items-center justify-center gap-2 rounded-lg border border-teal-200 bg-gradient-to-r from-teal-50 to-cyan-50 px-3 py-2 text-xs font-semibold text-teal-800 shadow-sm transition-all duration-200 ease-in-out hover:border-teal-500 hover:from-teal-700 hover:to-teal-800 hover:text-white hover:shadow-md active:scale-95 focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2"
+                            className="group inline-flex items-center justify-center gap-2 rounded-lg border border-[#99f6e4] bg-gradient-to-r from-[#f0fdfa] to-[#ecfeff] px-3 py-2 text-xs font-semibold text-[#115e59] shadow-sm transition-all duration-200 ease-in-out hover:border-[#14b8a6] hover:from-[#0f766e] hover:to-[#115e59] hover:text-[#ffffff] hover:shadow-md active:scale-95 focus:outline-none focus:ring-2 focus:ring-[#2dd4bf] focus:ring-offset-2"
                           >
                             {isAttendanceLoading===item.ClientId ? (
                               <RefreshCw size={15} className="animate-spin" />
@@ -1759,7 +2296,7 @@ const attendanceRecord =
                                 setSelectedRefund(item);
                                 setShowDetails(true);
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-2 text-[11px] font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#e2e8f0] px-2.5 py-2 text-[11px] font-semibold text-[#475569] transition hover:border-[#cbd5e1] hover:bg-[#f8fafc]"
                             >
                               <Eye size={13} />
                               View
@@ -1769,7 +2306,7 @@ const attendanceRecord =
                               onClick={() =>
                                GetPendingRefundDetails(item)
                               }
-                              className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-teal-800"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#0f766e] px-3 py-2 text-[11px] font-semibold text-[#ffffff] transition hover:bg-[#115e59]"
                             >
                               Proceed
                               <ArrowUpRight size={13} />
@@ -1787,84 +2324,140 @@ const attendanceRecord =
                 {paginatedRefunds.map((item: any, index: number) => (
                   <article
                     key={`${item.ClientId}-${item.ServiceStartDate}-${index}`}
-                    className="min-w-0 rounded-xl border border-slate-200 bg-white p-4"
+                    className="min-w-0 rounded-xl border border-[#e2e8f0] bg-[#ffffff] p-4"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="truncate text-sm font-bold text-slate-900">
+                        <h3 className="truncate text-sm font-bold text-[#0f172a]">
                           {item.ClientName || "-"}
                         </h3>
-                        <p className="mt-1 break-all font-mono text-[10px] text-slate-400">
+                        <p className="mt-1 break-all font-mono text-[10px] text-[#94a3b8]">
                           {item.ClientId || "-"}
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-[#64748b]">
                           {item.PatientName || "-"}
                         </p>
                       </div>
                       <StatusBadge status={item.RefundStatus} />
                     </div>
 
-                    <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 sm:grid-cols-3">
+                    {(() => {
+                      const statusKey = getRefundProcessingStatusKey(item);
+                      const isUpdating = updatingRefundStatusKey === statusKey;
+                      const processingStatus: RefundProcessingStatus =
+                        item.RefundProcessingStatus === "Completed" ? "Completed" : "Pending";
+                      const message = refundProcessingStatusMessages[statusKey];
+                      return (
+                        <div className="mt-3">
+                          <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[#64748b]">
+                            Updated Status
+                          </label>
+                          <div className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 ${
+                            processingStatus === "Completed"
+                              ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]"
+                              : "border-[#fde68a] bg-[#fffbeb] text-[#b45309]"
+                          }`}>
+                            <span className="text-xs font-semibold">{processingStatus}</span>
+                            <select
+                              aria-label={`Refund processing status for ${item.ClientName || item.ClientId}`}
+                              value={processingStatus}
+                              disabled={isUpdating}
+                              onChange={(event) =>
+                                updateRefundProcessingStatus(item, event.target.value as RefundProcessingStatus)
+                              }
+                              className="rounded-lg border border-current bg-[#ffffff] px-2 py-1 text-xs font-semibold outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              <option value="Pending">Pending</option>
+                              <option value="Completed">Completed</option>
+                            </select>
+                            {isUpdating && <RefreshCw size={14} className="animate-spin" />}
+                          </div>
+                          {message && (
+                            <p className={`mt-1 text-[11px] ${message.success ? "text-[#047857]" : "text-[#be123c]"}`}>
+                              {message.message}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#f8fafc] p-3 sm:grid-cols-3">
                       <div>
-                        <p className="text-[10px] text-slate-400">
+                        <p className="text-[10px] text-[#94a3b8]">
                           Service start
                         </p>
-                        <p className="mt-1 text-xs font-semibold text-slate-700">
+                        <p className="mt-1 text-xs font-semibold text-[#334155]">
                           {formatDate(item.ServiceStartDate)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400">
+                        <p className="text-[10px] text-[#94a3b8]">
                           Service state
                         </p>
-                        <p className="mt-1 text-xs font-semibold text-slate-700">
+                        <p className="mt-1 text-xs font-semibold text-[#334155]">
                           {item.ServiceState || "-"}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400">Team</p>
-                        <p className="mt-1 text-xs font-semibold text-slate-700">
+                        <p className="text-[10px] text-[#94a3b8]">Team</p>
+                        <p className="mt-1 text-xs font-semibold text-[#334155]">
                           {item.Team === "Not Entered"
                             ? item.Team
                             : `Team ${item.Team}`}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400">
+                        <p className="text-[10px] text-[#94a3b8]">
                           Service amount
                         </p>
-                        <p className="mt-1 text-xs font-semibold text-slate-700">
+                        <p className="mt-1 text-xs font-semibold text-[#334155]">
                           {formatCurrency(item.TotalServiceAmount)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400">Refund days</p>
-                        <p className="mt-1 text-xs font-semibold text-slate-700">
+                        <p className="text-[10px] text-[#94a3b8]">Refund days</p>
+                        <p className="mt-1 text-xs font-semibold text-[#334155]">
                           {item.RefundDays || 0}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-slate-400">
+                        <p className="text-[10px] text-[#94a3b8]">
                           Refund amount
                         </p>
-                        <p className="mt-1 text-xs font-bold text-teal-700">
+                        <p className="mt-1 text-xs font-bold text-[#0f766e]">
                           {formatCurrency(item.RefundAmount)}
                         </p>
                       </div>
+                      <div>
+                        <p className="text-[10px] text-[#94a3b8]">
+                          Settlement
+                        </p>
+                        <p className={`mt-1 text-xs font-semibold ${
+                          item.SettlementStatus === "Client Due"
+                            ? "text-[#b45309]"
+                            : item.SettlementStatus === "Company Due"
+                              ? "text-[#be123c]"
+                              : item.SettlementStatus === "Settled"
+                                ? "text-[#047857]"
+                                : "text-[#64748b]"
+                        }`}>
+                          {item.SettlementStatus || "Not Available"}
+                        </p>
+                      </div>
                       <div className="col-span-2 sm:col-span-3">
-                        <p className="text-[10px] text-slate-400">Refund date</p>
-                        <p className="mt-1 text-xs font-semibold text-slate-700">
+                        <p className="text-[10px] text-[#94a3b8]">Refund date</p>
+                        <p className="mt-1 text-xs font-semibold text-[#334155]">
                           {formatDate(item.RefundDate)}
                         </p>
                       </div>
                       <div className="col-span-2 flex items-center justify-between sm:col-span-3">
-                        <p className="text-[10px] text-slate-400">Attendance</p>
+                        <p className="text-[10px] text-[#94a3b8]">Attendance</p>
                         <button
                           type="button"
                           onClick={() => GetClientAttendance(item)}
                           disabled={isAttendanceLoading}
                           aria-busy={isAttendanceLoading}
-                          className="inline-flex items-center justify-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 transition hover:border-teal-500 hover:bg-teal-700 hover:text-white focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2"
+                          className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#99f6e4] bg-[#f0fdfa] px-3 py-2 text-xs font-semibold text-[#115e59] transition hover:border-[#14b8a6] hover:bg-[#0f766e] hover:text-[#ffffff] focus:outline-none focus:ring-2 focus:ring-[#2dd4bf] focus:ring-offset-2"
                         >
                           {isAttendanceLoading ? (
                             <RefreshCw size={14} className="animate-spin" />
@@ -1883,7 +2476,7 @@ const attendanceRecord =
                           setSelectedRefund(item);
                           setShowDetails(true);
                         }}
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#e2e8f0] px-3 py-2.5 text-xs font-semibold text-[#475569] hover:bg-[#f8fafc]"
                       >
                         <Eye size={14} />
                         View details
@@ -1893,7 +2486,7 @@ const attendanceRecord =
                               onClick={() =>
                                GetPendingRefundDetails(item)
                               }
-                              className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-2 text-[11px] font-semibold text-white transition hover:bg-teal-800"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#0f766e] px-3 py-2 text-[11px] font-semibold text-[#ffffff] transition hover:bg-[#115e59]"
                             >
                               Proceed
                               <ArrowUpRight size={13} />
@@ -1904,10 +2497,10 @@ const attendanceRecord =
               </div>
 
               {/* Pagination */}
-              <div className="flex flex-col gap-3 border-t border-slate-200 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-slate-500">
+              <div className="flex flex-col gap-3 border-t border-[#e2e8f0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-[#64748b]">
                   Page {page} of {totalPages}
-                  <span className="mx-2 text-slate-300">•</span>
+                  <span className="mx-2 text-[#cbd5e1]">•</span>
                   {filteredRefunds.length} total records
                 </p>
                 <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -1915,7 +2508,7 @@ const attendanceRecord =
                     type="button"
                     disabled={page <= 1}
                     onClick={() => setPage((current) => Math.max(1, current - 1))}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-[#e2e8f0] px-3 py-2 text-xs font-semibold text-[#475569] hover:bg-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
                   >
                     <ChevronLeft size={14} />
                     Previous
@@ -1926,7 +2519,7 @@ const attendanceRecord =
                     onClick={() =>
                       setPage((current) => Math.min(totalPages, current + 1))
                     }
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-[#e2e8f0] px-3 py-2 text-xs font-semibold text-[#475569] hover:bg-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
                   >
                     Next
                     <ChevronRight size={14} />
@@ -1940,21 +2533,21 @@ const attendanceRecord =
 
       {/* Advanced date filter */}
       {showAdvancedFilter && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/40 p-3 backdrop-blur-[2px] sm:p-5">
-          <div className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:max-h-[calc(100dvh-2.5rem)] sm:p-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[rgba(2,6,23,0.40)] p-3 backdrop-blur-[2px] sm:p-5">
+          <div className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-[#ffffff] p-4 shadow-2xl sm:max-h-[calc(100dvh-2.5rem)] sm:p-5">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-[#0f172a]">
                   Filter by service date
                 </h3>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-[#64748b]">
                   Select a date range to retrieve refund records.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAdvancedFilter(false)}
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-lg p-2 text-[#94a3b8] hover:bg-[#f1f5f9] hover:text-[#334155]"
                 aria-label="Close date filter"
               >
                 <X size={18} />
@@ -1963,29 +2556,29 @@ const attendanceRecord =
 
             <div className="mt-5 space-y-4">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-600">
+                <span className="mb-1.5 block text-xs font-semibold text-[#475569]">
                   From date
                 </span>
                 <input
                   type="date"
                   value={fromDate}
                   onChange={(event) => setFromDate(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="w-full rounded-xl border border-[#e2e8f0] px-3 py-2.5 text-sm outline-none focus:border-[#14b8a6] focus:ring-2 focus:ring-[#ccfbf1]"
                 />
               </label>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-slate-600">
+                <span className="mb-1.5 block text-xs font-semibold text-[#475569]">
                   To date
                 </span>
                 <input
                   type="date"
                   value={toDate}
                   onChange={(event) => setToDate(event.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="w-full rounded-xl border border-[#e2e8f0] px-3 py-2.5 text-sm outline-none focus:border-[#14b8a6] focus:ring-2 focus:ring-[#ccfbf1]"
                 />
               </label>
               {filterMessage && (
-                <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                <p className="rounded-lg bg-[#f8fafc] px-3 py-2 text-xs text-[#475569]">
                   {filterMessage}
                 </p>
               )}
@@ -1999,14 +2592,14 @@ const attendanceRecord =
                   setToDate("");
                   setFilterMessage("");
                 }}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                className="rounded-xl border border-[#e2e8f0] px-4 py-2.5 text-xs font-semibold text-[#475569] hover:bg-[#f8fafc]"
               >
                 Clear
               </button>
               <button
                 type="button"
                 onClick={getAdvanceFilterData}
-                className="rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-teal-800"
+                className="rounded-xl bg-[#0f766e] px-4 py-2.5 text-xs font-semibold text-[#ffffff] hover:bg-[#115e59]"
               >
                 Apply filter
               </button>
@@ -2017,18 +2610,18 @@ const attendanceRecord =
 
   
 {pendingRefundClient && (
-  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-md sm:p-5">
+  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(2,6,23,0.60)] p-3 backdrop-blur-md sm:p-5" >
 
-    <div className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-white/20 bg-white shadow-2xl">
+    <div id="RefundInvoice" className="relative w-full max-w-xl overflow-hidden rounded-3xl border border-[rgba(255,255,255,0.20)] bg-[#ffffff] shadow-2xl">
 
       {/* Top accent */}
-      <div className="h-1.5 w-full bg-gradient-to-r from-teal-500 via-cyan-500 to-blue-600" />
+      <div className="h-1.5 w-full bg-gradient-to-r from-[#14b8a6] via-[#06b6d4] to-[#2563eb]" />
 
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-5 sm:px-7">
+      <div className="flex items-center justify-between border-b border-[#f1f5f9] px-5 py-5 sm:px-7">
 
         <div className="flex items-center gap-3">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-100 bg-white p-2 shadow-sm">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#f1f5f9] bg-[#ffffff] p-2 shadow-sm">
             <img
               src="/Icons/Curate-logoq.png"
               alt="Curate Company Logo"
@@ -2037,13 +2630,13 @@ const attendanceRecord =
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-teal-600">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#0d9488]">
               Curate Health Services
             </p>
-            <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900">
+            <h2 className="mt-1 text-xl font-bold tracking-tight text-[#0f172a]">
               Refund Settlement
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-[#64748b]">
               Client financial adjustment summary
             </p>
           </div>
@@ -2056,7 +2649,7 @@ const attendanceRecord =
             setPendingRefundDetails(null);
             setPendingRefundError("");
           }}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e2e8f0] text-[#64748b] transition hover:border-[#fecdd3] hover:bg-[#fff1f2] hover:text-[#e11d48]"
         >
           <X size={18} />
         </button>
@@ -2064,12 +2657,12 @@ const attendanceRecord =
 
       {/* Client information */}
       <div className="px-5 pt-5 sm:px-7">
-        <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
+        <div className="flex items-center justify-between rounded-2xl bg-[#f8fafc] px-4 py-3">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#94a3b8]">
               Client
             </p>
-            <p className="mt-1 text-sm font-bold text-slate-800">
+            <p className="mt-1 text-sm font-bold text-[#1e293b]">
               {pendingRefundClient?.ClientName ||
                 pendingRefundClient?.PatientName ||
                 pendingRefundClient?.name ||
@@ -2086,21 +2679,21 @@ const attendanceRecord =
 
         {isPendingRefundLoading ? (
           <div className="flex flex-col items-center justify-center py-12">
-            <RefreshCw size={30} className="animate-spin text-teal-600" />
-            <p className="mt-4 text-sm font-semibold text-slate-700">
+            <RefreshCw size={30} className="animate-spin text-[#0d9488]" />
+            <p className="mt-4 text-sm font-semibold text-[#334155]">
               Calculating refund details...
             </p>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-[#94a3b8]">
               Fetching client invoice and payment information
             </p>
           </div>
         ) : pendingRefundError ? (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-center">
-            <AlertCircle size={28} className="mx-auto text-rose-500" />
-            <p className="mt-3 text-sm font-semibold text-rose-700">
+          <div className="rounded-2xl border border-[#fecdd3] bg-[#fff1f2] p-5 text-center">
+            <AlertCircle size={28} className="mx-auto text-[#f43f5e]" />
+            <p className="mt-3 text-sm font-semibold text-[#be123c]">
               Unable to calculate refund
             </p>
-            <p className="mt-1 text-xs text-rose-600">
+            <p className="mt-1 text-xs text-[#e11d48]">
               {pendingRefundError}
             </p>
           </div>
@@ -2120,68 +2713,68 @@ const attendanceRecord =
                 {/* Financial breakdown */}
                 <div>
                   <div className="mb-3 flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-800">
+                    <h3 className="text-sm font-bold text-[#1e293b]">
                       Financial Breakdown
                     </h3>
-                    <span className="rounded-full bg-teal-50 px-3 py-1 text-[10px] font-bold text-teal-700">
+                    <span className="rounded-full bg-[#f0fdfa] px-3 py-1 text-[10px] font-bold text-[#0f766e]">
                       {pendingRefundDetails.TotalInvoices || 0} INVOICES
                     </span>
                   </div>
 
-                  <div className="overflow-hidden rounded-2xl border border-slate-200">
+                  <div className="overflow-hidden rounded-2xl border border-[#e2e8f0]">
 
-                    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
+                    <div className="flex items-center justify-between border-b border-[#f1f5f9] px-4 py-4">
                       <div>
-                        <p className="text-xs font-medium text-slate-500">
+                        <p className="text-xs font-medium text-[#64748b]">
                           Total Invoice Amount
                         </p>
-                        <p className="mt-0.5 text-[10px] text-slate-400">
+                        <p className="mt-0.5 text-[10px] text-[#94a3b8]">
                           Combined invoice value
                         </p>
                       </div>
-                      <p className="text-sm font-bold text-slate-800">
+                      <p className="text-sm font-bold text-[#1e293b]">
                         {formatCurrency(pendingRefundDetails.TotalClientAmount)}
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
+                    <div className="flex items-center justify-between border-b border-[#f1f5f9] px-4 py-4">
                       <div>
-                        <p className="text-xs font-medium text-slate-500">
+                        <p className="text-xs font-medium text-[#64748b]">
                           Total Amount Paid
                         </p>
-                        <p className="mt-0.5 text-[10px] text-slate-400">
+                        <p className="mt-0.5 text-[10px] text-[#94a3b8]">
                           Payments received
                         </p>
                       </div>
-                      <p className="text-sm font-bold text-emerald-600">
+                      <p className="text-sm font-bold text-[#059669]">
                         {formatCurrency(pendingRefundDetails.TotalPaid)}
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
+                    <div className="flex items-center justify-between border-b border-[#f1f5f9] px-4 py-4">
                       <div>
-                        <p className="text-xs font-medium text-slate-500">
+                        <p className="text-xs font-medium text-[#64748b]">
                           Existing Client Due
                         </p>
-                        <p className="mt-0.5 text-[10px] text-slate-400">
+                        <p className="mt-0.5 text-[10px] text-[#94a3b8]">
                           Outstanding balance
                         </p>
                       </div>
-                      <p className="text-sm font-bold text-amber-600">
+                      <p className="text-sm font-bold text-[#d97706]">
                         {formatCurrency(totalDue)}
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between bg-teal-50/50 px-4 py-4">
+                    <div className="flex items-center justify-between bg-[rgba(240,253,250,0.50)] px-4 py-4">
                       <div>
-                        <p className="text-xs font-semibold text-teal-800">
+                        <p className="text-xs font-semibold text-[#115e59]">
                           Company Refund
                         </p>
-                        <p className="mt-0.5 text-[10px] text-teal-600">
+                        <p className="mt-0.5 text-[10px] text-[#0d9488]">
                           Amount adjusted against client due
                         </p>
                       </div>
-                      <p className="text-sm font-bold text-teal-700">
+                      <p className="text-sm font-bold text-[#0f766e]">
                         − {formatCurrency(totalRefund)}
                       </p>
                     </div>
@@ -2192,37 +2785,37 @@ const attendanceRecord =
                 {/* Final adjustment */}
                 <div className={`relative overflow-hidden rounded-2xl border p-5 ${
                   finalClientDue > 0
-                    ? "border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50"
+                    ? "border-[#fde68a] bg-gradient-to-br from-[#fffbeb] to-[#fff7ed]"
                     : finalClientDue < 0
-                    ? "border-emerald-200 bg-gradient-to-br from-emerald-50 to-teal-50"
-                    : "border-teal-200 bg-gradient-to-br from-teal-50 to-cyan-50"
+                    ? "border-[#a7f3d0] bg-gradient-to-br from-[#ecfdf5] to-[#f0fdfa]"
+                    : "border-[#99f6e4] bg-gradient-to-br from-[#f0fdfa] to-[#ecfeff]"
                 }`}>
 
                   <div className="relative z-10">
                     <div className="flex items-center justify-between">
-                      <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#64748b]">
                         Final Adjustment Amount
                       </p>
                       <CheckCircle2 size={20} className={
                         finalClientDue === 0
-                          ? "text-teal-600"
+                          ? "text-[#0d9488]"
                           : finalClientDue > 0
-                          ? "text-amber-600"
-                          : "text-emerald-600"
+                          ? "text-[#d97706]"
+                          : "text-[#059669]"
                       } />
                     </div>
 
-                    <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                    <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#0f172a] sm:text-4xl">
                       {formatCurrency(Math.abs(finalClientDue))}
                     </h2>
 
-                    <div className="mt-4 inline-flex rounded-full bg-white/80 px-3 py-2 text-xs font-bold shadow-sm">
+                    <div className="mt-4 inline-flex rounded-full bg-[rgba(255,255,255,0.80)] px-3 py-2 text-xs font-bold shadow-sm">
                       <span className={
                         finalClientDue > 0
-                          ? "text-amber-700"
+                          ? "text-[#b45309]"
                           : finalClientDue < 0
-                          ? "text-emerald-700"
-                          : "text-teal-700"
+                          ? "text-[#047857]"
+                          : "text-[#0f766e]"
                       }>
                         {finalClientDue > 0
                           ? "Client Still Needs to Pay"
@@ -2232,7 +2825,7 @@ const attendanceRecord =
                       </span>
                     </div>
 
-                    <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+                    <p className="mt-3 text-[11px] leading-relaxed text-[#64748b]">
                       {finalClientDue > 0
                         ? "After adjusting the company refund, the client has an outstanding balance to pay."
                         : finalClientDue < 0
@@ -2241,52 +2834,215 @@ const attendanceRecord =
                     </p>
                   </div>
 
-                  <div className="pointer-events-none absolute -bottom-12 -right-8 h-40 w-40 rounded-full bg-white/40 blur-2xl" />
+                  <div className="pointer-events-none absolute -bottom-12 -right-8 h-40 w-40 rounded-full bg-[rgba(255,255,255,0.40)] blur-2xl" />
                 </div>
+                {finalClientDue > 0 ? (
+ <button
+  type="button"
+  disabled={isSendingPaymentEmail}
+  onClick={handleNotifyClientToPay}
+  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-6 py-2.5 text-xs font-bold text-[#ffffff] shadow-md transition hover:bg-[#1d4ed8] disabled:cursor-not-allowed disabled:opacity-60"
+>
+  {isSendingPaymentEmail ? (
+    <>
+      <RefreshCw size={15} className="animate-spin" />
+      Sending Email...
+    </>
+  ) : (
+    <>
+      <Send size={15} />
+      Notify Client to Pay
+    </>
+  )}
+</button>
+) : (
+  <button
+  type="button"
+  disabled={isCreatingRefund}
+  onClick={handleProcessRefundToClient}
+  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#a7f3d0] bg-[#059669] px-6 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-60"
+>
+  {isCreatingRefund ? (
+    <>
+      <RefreshCw size={15} className="animate-spin" />
+      Creating Refund...
+    </>
+  ) : (
+    <>
+      <Wallet size={15} />
+      Process Refund to Client
+    </>
+  )}
+</button>
+)}
 
+{refundCreationMessage && (
+  <p className="mt-3 text-center text-xs font-semibold text-slate-700">
+    {refundCreationMessage}
+  </p>
+)}
+   {paymentEmailMessage && (
+  <p className="mt-3 text-xs font-semibold text-center text-[#334155]">
+    {paymentEmailMessage}
+  </p>
+)}
                 {/* Calculation formula */}
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-3">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="rounded-xl border border-dashed border-[#e2e8f0] bg-[#f8fafc] p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#94a3b8]">
                     Calculation
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-slate-700">
+                  <p className="mt-1 text-xs font-semibold text-[#334155]">
                     {formatCurrency(totalDue)} − {formatCurrency(totalRefund)} = {formatCurrency(finalClientDue)}
                   </p>
                 </div>
+    
+      {/* Footer */}
+      <div className="border-t border-[#f1f5f9] bg-[rgba(248,250,252,0.80)] px-5 py-4 sm:px-7">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[10px] text-[#94a3b8]">
+            Curate Health Services
+            <br />
+            Refund Calculation Summary
+          </p>
+  
 
+ 
+          
+        </div>
+      </div>
               </div>
             );
           })()
         ) : null}
       </div>
 
-      {/* Footer */}
-      <div className="border-t border-slate-100 bg-slate-50/80 px-5 py-4 sm:px-7">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[10px] text-slate-400">
-            Curate Health Services
-            <br />
-            Refund Calculation Summary
-          </p>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPendingRefundClient(null);
-              setPendingRefundDetails(null);
-              setPendingRefundError("");
-            }}
-            className="rounded-xl bg-slate-900 px-6 py-2.5 text-xs font-bold text-white shadow-lg transition hover:bg-teal-700 active:scale-95"
-          >
-            Close Summary
-          </button>
-        </div>
-      </div>
 
     </div>
   </div>
 )}
+{pendingRefundClient && pendingRefundDetails && (
+ <div
+  ref={refundPdfRef}
+  id="refund-pdf-content"
+  style={{
+    position: "absolute",
+    left: "-10000px",
+    top: 0,
+    width: "794px",
+    minHeight: "900px",
+    height: "auto",
+    display: "block",
+    overflow: "visible",
+    visibility: "visible",
+    opacity: 1,
+    background: "#ffffff",
+    color: "#1e293b",
+    fontFamily: "Arial, sans-serif",
+    padding: "45px",
+    zIndex: -1,
+  }}
+>
+    <div style={{ borderBottom: "3px solid #0f766e", paddingBottom: 20 }}>
+      <img
+        src="/Icons/Curate-logoq.png"
+        crossOrigin="anonymous"
+        style={{ width: 75, height: 75, objectFit: "contain" }}
+        alt="Curate"
+      />
 
+      <h1 style={{ color: "#0f766e", marginBottom: 5 }}>
+        CURATE HEALTH SERVICES
+      </h1>
+
+      <h2>Refund Settlement Statement</h2>
+
+      <p style={{ color: "#64748b" }}>
+        Client Financial Adjustment Summary
+      </p>
+    </div>
+
+    <div style={{ marginTop: 30 }}>
+      <h3>Client Information</h3>
+
+      <p>
+        <strong>Client Name:</strong>{" "}
+        {pendingRefundClient.ClientName ||
+          pendingRefundClient.PatientName ||
+          "Client"}
+      </p>
+
+      <p>
+        <strong>Client ID:</strong>{" "}
+        {pendingRefundClient.ClientId || "-"}
+      </p>
+    </div>
+
+    <div style={{ marginTop: 30 }}>
+      <h3>Financial Breakdown</h3>
+
+      {[
+        ["Total Invoices", pendingRefundDetails.TotalInvoices],
+        ["Total Invoice Amount", pendingRefundDetails.TotalClientAmount],
+        ["Total Amount Paid", pendingRefundDetails.TotalPaid],
+        ["Existing Client Due", pendingRefundDetails.TotalDue],
+        ["Company Refund", pendingRefundDetails.TotalRefund],
+      ].map(([label, value]: any) => (
+        <div
+          key={label}
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            padding: "16px 12px",
+            borderBottom: "1px solid #e2e8f0",
+          }}
+        >
+          <strong>{label}</strong>
+          <strong>
+            {label === "Total Invoices"
+              ? value || 0
+              : formatCurrency(value)}
+          </strong>
+        </div>
+      ))}
+    </div>
+
+    <div
+      style={{
+        marginTop: 35,
+        padding: 25,
+        background: "#fff7ed",
+        border: "1px solid #fed7aa",
+        borderRadius: 12,
+      }}
+    >
+      <p style={{ color: "#92400e", fontWeight: "bold" }}>
+        FINAL AMOUNT PAYABLE
+      </p>
+
+      <h1 style={{ fontSize: 36 }}>
+        {formatCurrency(
+          Number(pendingRefundDetails.TotalDue || 0) -
+          Number(pendingRefundDetails.TotalRefund || 0)
+        )}
+      </h1>
+
+      <strong>Client Still Needs to Pay</strong>
+    </div>
+
+    <div
+      style={{
+        marginTop: 60,
+        borderTop: "1px solid #cbd5e1",
+        paddingTop: 20,
+        textAlign: "center",
+        color: "#64748b",
+      }}
+    >
+      <strong>Curate Health Services</strong>
+      <p>Thank you for choosing our services.</p>
+    </div>
+  </div>
+)}
 
     </main>
   );

@@ -6925,6 +6925,10 @@ export const GetInvoiceInfoforInvoicePage = async (
 
     let query: any = {};
 
+    // ---------------------------------------------------------
+    // 1. Existing Month / Year Filter
+    // ---------------------------------------------------------
+
     if (month !== "All" && year !== "All") {
       const monthNumber = Number(month);
       const yearNumber = Number(year);
@@ -6958,26 +6962,40 @@ export const GetInvoiceInfoforInvoicePage = async (
 
       query = {
         $or: [
-          { SeriviceStartDate: { $regex: `\\/\\d{1,2}\\/${yearNumber}$` } },
-          { ServiceStartDate: { $regex: `\\/\\d{1,2}\\/${yearNumber}$` } },
-          { StartDate: { $regex: `\\/\\d{1,2}\\/${yearNumber}$` } },
-          { DeployDate: { $regex: `\\/\\d{1,2}\\/${yearNumber}$` } },
+          {
+            SeriviceStartDate: {
+              $regex: `\\/\\d{1,2}\\/${yearNumber}$`,
+            },
+          },
+          {
+            ServiceStartDate: {
+              $regex: `\\/\\d{1,2}\\/${yearNumber}$`,
+            },
+          },
+          {
+            StartDate: {
+              $regex: `\\/\\d{1,2}\\/${yearNumber}$`,
+            },
+          },
+          {
+            DeployDate: {
+              $regex: `\\/\\d{1,2}\\/${yearNumber}$`,
+            },
+          },
         ],
       };
     }
 
     // ---------------------------------------------------------
-    // 1. Get invoices for selected month
+    // 2. Get Invoices for Selected Month
     // ---------------------------------------------------------
 
     const invoiceData = await collection
       .find(query)
       .toArray();
 
-
     // ---------------------------------------------------------
-    // 2. Get invoice number for EVERY CLIENT
-    //    from the WHOLE collection
+    // 3. Get Invoice Number for Every Client
     // ---------------------------------------------------------
 
     const allInvoiceNumbers = await collection
@@ -6997,9 +7015,8 @@ export const GetInvoiceInfoforInvoicePage = async (
       .sort({ _id: 1 })
       .toArray();
 
-
     // ---------------------------------------------------------
-    // 3. Create ClientId -> InvoiceNumber map
+    // 4. Create ClientId -> InvoiceNumber Map
     // ---------------------------------------------------------
 
     const invoiceNumberMap = new Map<string, string>();
@@ -7007,7 +7024,6 @@ export const GetInvoiceInfoforInvoicePage = async (
     for (const item of allInvoiceNumbers) {
       const clientId = String(item.ClienId);
 
-      // Keep the FIRST invoice number found for the client
       if (!invoiceNumberMap.has(clientId)) {
         invoiceNumberMap.set(
           clientId,
@@ -7016,27 +7032,116 @@ export const GetInvoiceInfoforInvoicePage = async (
       }
     }
 
+    // ---------------------------------------------------------
+    // 5. Get Unique Client IDs from Selected Records
+    // ---------------------------------------------------------
+
+    const clientIds = [
+      ...new Set(
+        invoiceData
+          .map((item: any) => item.ClienId)
+          .filter(
+            (id: any) =>
+              id !== undefined &&
+              id !== null &&
+              String(id).trim() !== ""
+          )
+          .map((id: any) => String(id))
+      ),
+    ];
 
     // ---------------------------------------------------------
-    // 4. Add Invoice number to selected month's records
+    // 6. Calculate Total Due for All Selected Clients
+    //    Single Aggregation Instead of Query Per Client
+    // ---------------------------------------------------------
+
+    const settlementData =
+      clientIds.length > 0
+        ? await collection
+            .aggregate([
+              {
+                $match: {
+                  ClienId: { $in: clientIds },
+                },
+              },
+              {
+                $group: {
+                  _id: {
+                    $toString: "$ClienId",
+                  },
+                  TotalDue: {
+                    $sum: {
+                      $convert: {
+                        input: "$balanceDue",
+                        to: "double",
+                        onError: 0,
+                        onNull: 0,
+                      },
+                    },
+                  },
+                },
+              },
+            ])
+            .toArray()
+        : [];
+
+    // ---------------------------------------------------------
+    // 7. Create ClientId -> TotalDue Map
+    // ---------------------------------------------------------
+
+    const totalDueMap = new Map<string, number>();
+
+    for (const item of settlementData) {
+      totalDueMap.set(
+        String(item._id),
+        Number(item.TotalDue) || 0
+      );
+    }
+
+    // ---------------------------------------------------------
+    // 8. Add Invoice Number + Settlement Information
     // ---------------------------------------------------------
 
     const safeUsers = invoiceData.map((user: any) => {
-      const clientId = String(user.ClienId);
+      const clientId = String(user.ClienId ?? "");
+
+      const totalDue =
+        totalDueMap.get(clientId) || 0;
+
+      const totalRefund = Math.max(
+        0,
+        Number(user.RefundAmount) || 0
+      );
+
+      const finalClientDue =
+        totalDue - totalRefund;
+
+      let settlementStatus = "Settled";
+
+      if (finalClientDue > 0) {
+        settlementStatus = "Client Due";
+      } else if (finalClientDue < 0) {
+        settlementStatus = "Company Due";
+      }
 
       return {
         ...user,
+
         _id: user._id.toString(),
 
-        // Existing invoice first, otherwise find from
-        // the whole collection using ClienId
+        // Existing Invoice Fallback
         Invoice:
           user.Invoice ||
           invoiceNumberMap.get(clientId) ||
           "",
+
+        // Settlement Information
+        TotalDue: totalDue,
+        TotalRefund: totalRefund,
+        FinalClientDue: finalClientDue,
+        SettlementStatus: settlementStatus,
       };
     });
-
 
     return safeUsers;
 

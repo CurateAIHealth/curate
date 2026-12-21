@@ -27,13 +27,14 @@ const GENERAL_TABS = [
 
 const ACCOUNTING_TABS = [
   "Timesheet",
-  "Revenue Analytics",
+  "RevenueAnalytics",
   "HCA Payment",
   "Client Payment",
   "Staff Payment",
   "Invoices",
-  "Modify Invoice",
-  "Pending Refunds",
+  "ModifyInvoice",
+  "Pending refunds",
+  "RefundAccount",
 ];
 
 function validateTabs(

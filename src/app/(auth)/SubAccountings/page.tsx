@@ -101,6 +101,12 @@ export default function AccountingSub(){
       icon: RotateCcw,
       bg: "bg-orange-500",
     },
+    {
+      name: "RefundAccount",
+      count: stats.PendingProceedRefundCount || 0,
+      icon: IndianRupee,
+      bg: "bg-rose-500",
+    },
   ],
   [stats]
 );
@@ -169,7 +175,8 @@ const routeMap: Record<string, () => void> = {
   "Staff Payment": () => router.replace("/StaffPayment"),
   Invoices: () => router.replace("/Invoices"),
   ModifyInvoice: () => router.replace("/ModifyInvoice"),
-  "Pending refunds": () => router.replace("/PendingRefunds")
+  "Pending refunds": () => router.replace("/PendingRefunds"),
+  RefundAccount: () => router.replace("/PendingProceedRefund")
 };
 
 const Switching = (tab: string) => {
