@@ -84,10 +84,6 @@ export default async function handler(
 
       try {
         const currentUser = await getAuthSession(req);
-console.log("AUTH_SSE_SESSION_CHECK:", {
-  initialUser,
-  currentUser,
-});
         // Session deleted, expired, or employee frozen.
         if (!currentUser) {
           sendForceLogout("Your session is no longer active.");
@@ -109,7 +105,6 @@ console.log("AUTH_SSE_SESSION_CHECK:", {
       } catch (error) {
         // Temporary database/network errors should not
         // automatically log out a valid employee.
-        console.error("AUTH_SSE_SESSION_CHECK_ERROR:", error);
       }
 
       if (!closed) {
@@ -121,8 +116,6 @@ console.log("AUTH_SSE_SESSION_CHECK:", {
     timer = setTimeout(checkSession, CHECK_INTERVAL);
 
   } catch (error) {
-    console.error("AUTH_SSE_ERROR:", error);
-
     if (!res.headersSent) {
       return res.status(500).json({
         success: false,

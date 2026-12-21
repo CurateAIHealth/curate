@@ -451,13 +451,13 @@ useEffect(() => {
         bg: "bg-pink-500",
       },
       {
-        name: "Staff Attendece",
+        name: "Staff Attendance",
         count: 0,
         icon: UserCheck,
         bg: "bg-green-500",
       },
       {
-        name: "StaffManagement",
+        name: "Staff Management",
         count: 0,
         icon: UserCog,
         bg: "bg-teal-500",
@@ -482,7 +482,7 @@ useEffect(() => {
   bg: "bg-violet-500",
 },
       {
-        name: "OTPValidation",
+        name: "OTP Validation",
         count: 0,
         icon: Shield,
         bg: "bg-indigo-500",
@@ -537,7 +537,7 @@ useEffect(() => {
     bg: "bg-teal-800",
 },
   {
-      name: "Training And Knowledge",
+      name: "Training and Knowledge",
       count: stats.trainingCount,
       icon: GraduationCap,
       bg: "bg-emerald-500",
@@ -909,6 +909,7 @@ const normalizeTab = (value: string) => {
 
   const aliases: Record<string, string> = {
     staffattendece: "staffattendance",
+    staffattendance: "staffattendance",
     staffmanagement: "staffmanagement",
   };
 
@@ -1008,10 +1009,10 @@ const pageRoutes: Record<string, string> = {
   Quality:"/Quality",
   "HCP Missing Document":"/Documents",
   "Company Policy": "/CompanyPolicy",
-  "Training And Knowledge": "/Training",
-  OTPValidation:"/OTPValidation",
-  "Staff Attendece":"/StaffAttendece"
-  ,StaffManagement: "/StaffManagement"
+  "Training and Knowledge": "/Training",
+  "OTP Validation": "/OTPValidation",
+  "Staff Attendance": "/StaffAttendece",
+  "Staff Management": "/StaffManagement"
  
 };
 
