@@ -482,7 +482,7 @@ const [refundCreationMessage, setRefundCreationMessage] = useState("");
         ServiceStartDate: serviceStartDate,
         RefundProcessingStatus: nextStatus,
       });
-
+console.log("UpdateRefundProcessingStatus: API response", response);
       if (response?.data?.success !== true) {
         throw new Error(
           response?.data?.message || "Unable to update refund processing status."
