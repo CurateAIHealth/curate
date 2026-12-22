@@ -14,6 +14,7 @@ import {
   UserRoundX,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import ReplacementTable from "@/Components/OTPValidationReplacementTable/page";
 
 type ServiceType = "Placement" | "Replacement" | "Freeze" | "Termination";
 type ServiceStatus = "Active" | "Pending" | "Completed" | "On Hold";
@@ -93,8 +94,16 @@ export default function ServiceManagementDashboard() {
   const [serviceState, setServiceState] = useState("All States");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
-  const [monthFilter, setMonthFilter] = useState(CURRENT_MONTH);
-  const [yearFilter, setYearFilter] = useState(CURRENT_YEAR);
+  const [replacementCount, setReplacementCount] = useState(0);
+  const today = new Date();
+
+const [monthFilter, setMonthFilter] = useState(
+  String(today.getMonth() + 1).padStart(2, "0")
+);
+
+const [yearFilter, setYearFilter] = useState(
+  String(today.getFullYear())
+);
 
   const stats = useMemo(() => ({
     total: TEST_SERVICE_DATA.length,
@@ -152,7 +161,12 @@ export default function ServiceManagementDashboard() {
               <Filter size={16} className="mr-1 text-slate-500" />
               {TABS.map(({ label, icon: Icon }) => {
                 const active = activeTab === label;
-                const count = TEST_SERVICE_DATA.filter((item) => item.ServiceType === label).length;
+          const count =
+  label === "Replacement"
+    ? replacementCount
+    : TEST_SERVICE_DATA.filter(
+        (item) => item.ServiceType === label
+      ).length;
                 return <button key={label} type="button" onClick={() => setActiveTab(label)} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all ${active ? "border-[#0EA5A3] bg-[#0EA5A3] text-white shadow-sm" : "border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:bg-teal-50"}`}>
                   <Icon size={14} /> {label} <span className={`rounded-md px-1.5 py-0.5 text-[10px] ${active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"}`}>{count}</span>
                 </button>;
@@ -170,9 +184,9 @@ export default function ServiceManagementDashboard() {
                 <Search size={18} className="shrink-0 text-slate-400" />
                 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search client, HCP, contact..." className="w-full bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400" />
               </div>
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status" className="h-11 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-700 outline-none focus:border-[#0EA5A3] lg:max-w-[180px]">
+              {/* <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status" className="h-11 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-700 outline-none focus:border-[#0EA5A3] lg:max-w-[180px]">
                 {["All Statuses", "Active", "Pending", "Completed", "On Hold"].map((status) => <option key={status} value={status}>{status}</option>)}
-              </select>
+              </select> */}
               <select value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)} aria-label="Filter by month" className="h-11 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-700 outline-none focus:border-[#0EA5A3]">
                 <option value="All Months">All Months</option>
                 {MONTHS.map((month, index) => <option key={month} value={String(index + 1).padStart(2, "0")}>{month}</option>)}
@@ -186,34 +200,97 @@ export default function ServiceManagementDashboard() {
           </div>
         </div>
 
-        {/* OTP verification table styled to match the supplied screenshot. */}
-        <div className="overflow-hidden rounded-sm border border-slate-100 bg-white/95 shadow-sm">
-          <div className="max-h-[65vh] overflow-auto">
-            <table className="w-full min-w-[1250px] border-collapse text-left">
-              <thead className="sticky top-0 z-20 bg-[#dff9f7]">
-                <tr className="text-xs font-extrabold uppercase tracking-wide text-[#073f3d]">
-                  {["S.No", "Client", "Client Source", "HCA Source", "Client OTP Status", "HCA OTP Status", "Validated By", "Verified At"].map((heading) => <th key={heading} className="border-b border-r border-teal-100 px-5 py-5 last:border-r-0">{heading}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredData.map((item, index) => (
-                  <tr key={item.ServiceId} className="border-b border-slate-100 text-sm transition-colors hover:bg-[#f7fffe]">
-                    <td className="whitespace-nowrap px-5 py-5 text-slate-500">{index + 1}</td>
-                    <td className="whitespace-nowrap px-5 py-5 font-bold text-slate-900">{item.ClientName || "Not Provided"}</td>
-                    <td className="px-5 py-5"><span className="inline-flex whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{formatSource(item.ClientSource)}</span></td>
-                    <td className="px-5 py-5"><span className="inline-flex whitespace-nowrap rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{formatSource(item.HcaSource)}</span></td>
-                    <td className="px-5 py-5"><span className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-semibold ${otpStatusStyles[item.ClientOtpStatus]}`}>{item.ClientOtpStatus === "Verified" ? <CheckCircle2 size={16} /> : <CircleX size={16} />} {item.ClientOtpStatus}</span></td>
-                    <td className="px-5 py-5"><span className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm font-semibold ${otpStatusStyles[item.HcaOtpStatus]}`}>{item.HcaOtpStatus === "Verified" ? <CheckCircle2 size={16} /> : <CircleX size={16} />} {item.HcaOtpStatus}</span></td>
-                    <td className="whitespace-nowrap px-5 py-5 text-base text-slate-900">{item.ValidatedBy || "—"}</td>
-                    <td className="whitespace-nowrap px-5 py-5 text-sm text-slate-500">{formatDate(item.VerifiedAt)}</td>
-                  </tr>
-                ))}
-                {filteredData.length === 0 && <tr><td colSpan={8} className="px-5 py-16 text-center"><div className="flex flex-col items-center gap-2"><Search size={28} className="text-slate-300" /><p className="font-semibold text-slate-600">No {activeTab.toLowerCase()} records found</p><p className="text-xs text-slate-400">Try changing your state, search, status, or date filters.</p></div></td></tr>}
-              </tbody>
-            </table>
-          </div>
-         
-        </div>
+       
+{/* Service Module Content */}
+
+{activeTab === "Replacement" ? (
+  <ReplacementTable
+  serviceState={serviceState}
+  query={query}
+  statusFilter={statusFilter}
+  monthFilter={monthFilter}
+  yearFilter={yearFilter}
+  onCountChange={setReplacementCount}
+/>
+) : (
+  <div className="overflow-hidden rounded-sm border border-slate-100 bg-white/95 shadow-sm">
+    <div className="max-h-[65vh] overflow-auto">
+      <table className="w-full min-w-[1250px] border-collapse text-left">
+        <thead className="sticky top-0 z-20 bg-[#dff9f7]">
+          <tr className="text-xs font-extrabold uppercase tracking-wide text-[#073f3d]">
+            {[
+              "S.No",
+              "Client",
+              "Client Source",
+              "HCA Source",
+              "Client OTP Status",
+              "HCA OTP Status",
+              "Validated By",
+              "Verified At",
+            ].map((heading) => (
+              <th
+                key={heading}
+                className="border-b border-r border-teal-100 px-5 py-5 last:border-r-0"
+              >
+                {heading}
+              </th>
+            ))}
+          </tr>
+        </thead>
+
+        <tbody>
+          {filteredData.map((item, index) => (
+            <tr
+              key={item.ServiceId}
+              className="border-b border-slate-100 text-sm hover:bg-[#f7fffe]"
+            >
+              <td className="whitespace-nowrap px-5 py-5">
+                {index + 1}
+              </td>
+
+              <td className="whitespace-nowrap px-5 py-5 font-bold">
+                {item.ClientName || "Not Provided"}
+              </td>
+
+              <td className="px-5 py-5">
+                {formatSource(item.ClientSource)}
+              </td>
+
+              <td className="px-5 py-5">
+                {formatSource(item.HcaSource)}
+              </td>
+
+              <td className="px-5 py-5">
+                {item.ClientOtpStatus}
+              </td>
+
+              <td className="px-5 py-5">
+                {item.HcaOtpStatus}
+              </td>
+
+              <td className="px-5 py-5">
+                {item.ValidatedBy || "—"}
+              </td>
+
+              <td className="px-5 py-5">
+                {formatDate(item.VerifiedAt)}
+              </td>
+            </tr>
+          ))}
+
+          {filteredData.length === 0 && (
+            <tr>
+              <td colSpan={8} className="px-5 py-16 text-center">
+                No {activeTab.toLowerCase()} records found.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  </div>
+)}
+
       </div>
     </div>
   );

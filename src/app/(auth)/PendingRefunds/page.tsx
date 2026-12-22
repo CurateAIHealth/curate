@@ -1911,7 +1911,7 @@ const attendanceRecord =
 
           <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
             {/* Existing Team filter */}
-            <button onClick={() => Router.push("/PendingProceedRefund")}>Try</button>
+       
             <div className="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl bg-[#f1f5f9] p-1 lg:max-w-[min(70vw,720px)]">
               <button
                 type="button"
