@@ -34,7 +34,8 @@ interface PaymentPopupProps {
     paymentMethod: PaymentMethod;
     transactionId: string;
     receipt: File | null;
-    PaymentDate:any
+    PaymentDate: any;
+    FinalSettlement: boolean;
   }) => Promise<void> | void;
 }
 
@@ -64,15 +65,17 @@ const PaymentPopup: FC<PaymentPopupProps> = ({
   const [uploadMessage, setUploadMessage] = useState<string>("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [paymentDate, setPaymentDate] = useState<string>("");
+  const [isFinalSettlement, setIsFinalSettlement] = useState(false);
 
   useEffect(() => {
-    if (!open) {
-      setForm(initialState);
-      setUploadMessage("")
-      setErrors({});
-      setPaymentType("full");
-    }
-  }, [open]);
+  if (!open) {
+    setForm(initialState);
+    setUploadMessage("");
+    setErrors({});
+    setPaymentType("full");
+    setIsFinalSettlement(false);
+  }
+}, [open]);
 
   if (!open) return null;
 
@@ -121,6 +124,7 @@ setUploadMessage("Please Wait.....")
       amount: paymentType === "full"?ImportedAmount:form.amount,
       paymentMethod: form.paymentMethod,
       transactionId: form.transactionId.trim(),
+      FinalSettlement: isFinalSettlement,
       receipt: form.receipt,
       PaymentDate:  paymentDate || `${new Date().toLocaleDateString('EN-In')} ${new Date().toLocaleTimeString()}`
     });
@@ -328,6 +332,27 @@ setUploadMessage("Please Wait.....")
               </p>
             )}
           </div>
+          {/* Final Settlement Checkbox */}
+<div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+  <label className="flex cursor-pointer items-start gap-3">
+    <input
+      type="checkbox"
+      checked={isFinalSettlement}
+      onChange={(e) => setIsFinalSettlement(e.target.checked)}
+      className="mt-1 h-4 w-4 cursor-pointer rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+    />
+
+    <div>
+      <p className="text-sm font-semibold text-gray-800">
+        Mark as Final Settlement Payment
+      </p>
+      <p className="mt-1 text-xs leading-relaxed text-gray-500">
+        Select this option if this payment completes the client's
+        outstanding settlement balance.
+      </p>
+    </div>
+  </label>
+</div>
         </div>
 
         <div className="flex items-center  w-full  border-t px-4 py-4 sm:flex-row sm:justify-between sm:px-6">

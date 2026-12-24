@@ -1364,171 +1364,288 @@ const GetQutions = async (
         SetActionStatusMessage("Failed to delete reason. Please try again.");
       }
     };
-       const UpdateTerminationInformation = async () => {
+
+const UpdateTerminationInformation = async () => {
   if (submitting || submissionInProgress.current) return;
 
   if (!TerminationInfo) {
-    SetActionStatusMessage("Unable to submit. Required information is missing.");
+    SetActionStatusMessage(
+      "Unable to submit. Required information is missing."
+    );
     return;
   }
 
   const {
-    HCA_Id, Client_Id, Month, HCA_Name, name, email, contact, location,
-    HCAContact, TimeSheet, ClientAttendance, TerminatedTimeSheet,ServiceCharge,
-StartDate,
-EndDate
-
+    HCA_Id,
+    Client_Id,
+    Month,
+    HCA_Name,
+    name,
+    email,
+    contact,
+    location,
+    HCAContact,
+    TimeSheet,
+    ClientAttendance,
+    TerminatedTimeSheet,
+    ServiceCharge,
+    StartDate,
+    EndDate,
   } = TerminationInfo;
+
   const reject = (message: string) => {
     setFormError(message);
     SetActionStatusMessage(message);
   };
 
+  // ------------------------------------
+  // STEP 1: VALIDATIONS
+  // ------------------------------------
+
   if (!Client_Id || !HCA_Id || Month == null) {
     reject("Client, HCP, or deployment month information is missing.");
     return;
   }
-  // Admin verification overrides the requirement for both Client and HCP verification.
+
+  // Admin verification overrides Client + HCP verification.
   if (!otp.ADMIN.verified && !(otp.CLIENT.verified && otp.HCA.verified)) {
-    const missing = [!otp.CLIENT.verified ? "Client" : "", !otp.HCA.verified ? "HCP" : ""]
-      .filter(Boolean).join(" and ");
+    const missing = [
+      !otp.CLIENT.verified ? "Client" : "",
+      !otp.HCA.verified ? "HCP" : "",
+    ]
+      .filter(Boolean)
+      .join(" and ");
+
     reject(`Please complete ${missing} OTP verification before submitting.`);
     return;
   }
-  if (!selectedReason.trim()) return reject("Please select a termination reason.");
-  if (selectedReason === "Other" && !otherReason.trim()) return reject("Please specify the termination reason.");
-  if (!terminationDate || !terminationTime) return reject("Please enter the termination date and time.");
-  if (clientConcern === "Yes" && !clientConcernNote.trim()) return reject("Please enter the client concern details.");
+
+  if (!selectedReason.trim()) {
+    return reject("Please select a termination reason.");
+  }
+
+  if (selectedReason === "Other" && !otherReason.trim()) {
+    return reject("Please specify the termination reason.");
+  }
+
+  if (!terminationDate || !terminationTime) {
+    return reject("Please enter the termination date and time.");
+  }
+
+  if (clientConcern === "Yes" && !clientConcernNote.trim()) {
+    return reject("Please enter the client concern details.");
+  }
+
+  // ------------------------------------
+  // STEP 2: GET LOGGED-IN USER
+  // ------------------------------------
 
   let userId: string | null = null;
+
   try {
     userId = window.localStorage.getItem("UserId");
   } catch {
-    // Storage may be unavailable in restricted browser contexts.
+    // Storage may be unavailable.
   }
+
   if (!userId?.trim()) {
-    reject("Unable to identify the signed-in user. Please sign in again before submitting.");
+    reject(
+      "Unable to identify the signed-in user. Please sign in again before submitting."
+    );
     return;
   }
+
+  // ------------------------------------
+  // STEP 3: START SUBMISSION
+  // ------------------------------------
 
   submissionInProgress.current = true;
   setSubmitting(true);
   setFormError("");
-  const identifiers = { clientId: String(Client_Id), hcaId: String(HCA_Id) };
-  const logStep = (step: string, outcome: string, startedAt: number, httpStatus?: number, errorCode?: string) => {
+
+  const identifiers = {
+    clientId: String(Client_Id),
+    hcaId: String(HCA_Id),
+  };
+
+  const logStep = (
+    step: string,
+    outcome: string,
+    startedAt: number,
+    httpStatus?: number,
+    errorCode?: string
+  ) => {
     console.info("[HCATermination]", {
-      step, ...identifiers, outcome, elapsedMs: Date.now() - startedAt,
-      ...(httpStatus ? { httpStatus } : {}), ...(errorCode ? { errorCode } : {}),
+      step,
+      ...identifiers,
+      outcome,
+      elapsedMs: Date.now() - startedAt,
+      ...(httpStatus ? { httpStatus } : {}),
+      ...(errorCode ? { errorCode } : {}),
     });
   };
-  const runStep = async (
-  step: string,
-  action: () => Promise<any>,
-  fallback: string
-) => {
-  const startedAt = Date.now();
 
   try {
-    console.info(`[HCATermination] ${step} started`);
+    const finalCareTakerStatus =
+      UpdatedCareTakerStatus?.trim() || "Bench";
 
-    const result = await action();
+    // ------------------------------------
+    // STEP 4: ONE TERMINATION API REQUEST
+    // ------------------------------------
 
-    console.log(`[HCATermination] ${step} response:`, result);
+    SetActionStatusMessage(
+      "Submitting termination. Please wait..."
+    );
 
-    const body = result?.data ?? result;
+    const apiStartedAt = Date.now();
 
-    const success =
-      result === true ||
-      body?.success === true ||
-      body?.status === "success";
+    try {
+      console.info("[HCATermination] complete_termination started");
 
-    if (!success) {
+      const response = await axios.post(
+        "/api/Termination/CompleteTermination",
+        {
+          Client_Id,
+          HCA_Id,
+          HCA_Name,
+          name,
+          email,
+          contact,
+          location,
+          HCAContact,
+          TimeSheet,
+          ClientAttendance,
+          TerminatedTimeSheet,
+          ServiceState: TerminationInfo.ServiceState,
+          otp,
+          Month,
+          ServiceCharge,
+          StartDate,
+          EndDate,
+          UpdatedCareTakerStatus: finalCareTakerStatus,
+          loggedInEmail,
+          selectedReason,
+          otherReason,
+          terminationDate,
+          terminationTime,
+        }
+      );
+
+      if (response.data?.success !== true) {
+        throw new Error(
+          response.data?.message ||
+            "Termination could not be completed."
+        );
+      }
+
+      logStep(
+        "complete_termination",
+        "succeeded",
+        apiStartedAt,
+        response.status
+      );
+
+      // ------------------------------------
+      // STEP 5: REFRESH DASHBOARD
+      // ------------------------------------
+
+      const refreshStartedAt = Date.now();
+
+      logStep(
+        "refresh_dashboard",
+        "started",
+        refreshStartedAt
+      );
+
+      try {
+        const dashboardResponse = await axios.post(
+          "/api/AdminPageInfo",
+          {
+            userId,
+            Month: `${SearchYear}-${SearchMonth}`,
+            refreshType: ["registeredUsers", "deployment"],
+          }
+        );
+
+        dispatch(
+          SetDeploymentInfo(
+            dashboardResponse.data?.data?.deployedLength || 0
+          )
+        );
+
+        logStep(
+          "refresh_dashboard",
+          "succeeded",
+          refreshStartedAt,
+          dashboardResponse.status
+        );
+
+        SetActionStatusMessage(
+          "Termination completed successfully. Dashboard data is refreshed."
+        );
+
+      } catch (error: any) {
+        logStep(
+          "refresh_dashboard",
+          "failed",
+          refreshStartedAt,
+          typeof error?.response?.status === "number"
+            ? error.response.status
+            : undefined,
+          typeof error?.code === "string"
+            ? error.code
+            : "REFRESH_FAILED"
+        );
+
+        SetActionStatusMessage(
+          "Termination was saved successfully, but the dashboard could not be refreshed. Please retry the dashboard refresh."
+        );
+      }
+
+    } catch (error: any) {
+      console.error(
+        "[HCATermination] complete_termination FAILED:",
+        {
+          message: error?.message,
+          response: error?.response?.data,
+          status: error?.response?.status,
+          code: error?.code,
+        }
+      );
+
+      logStep(
+        "complete_termination",
+        "failed",
+        apiStartedAt,
+        error?.response?.status,
+        error?.code || "REQUEST_FAILED"
+      );
+
       throw new Error(
-        body?.message ||
-        body?.error ||
-        fallback
+        error?.response?.data?.message ||
+          error?.message ||
+          "Termination could not be completed. Please contact support before retrying."
       );
     }
 
-    logStep(step, "succeeded", startedAt, result?.status);
-
-    return result;
-
   } catch (error: any) {
-
-    console.error(`[HCATermination] ${step} FAILED:`, {
-      message: error?.message,
-      response: error?.response?.data,
-      status: error?.response?.status,
-      code: error?.code,
-    });
-
-    logStep(
-      step,
-      "failed",
-      startedAt,
-      error?.response?.status,
-      error?.code || "REQUEST_FAILED"
-    );
-
-    throw new Error(
+    const errorMessage =
       error?.response?.data?.message ||
       error?.message ||
-      fallback
-    );
-  }
-};
+      "Termination could not be completed. Please contact support before retrying.";
 
-  try {
-    const finalCareTakerStatus = UpdatedCareTakerStatus?.trim() || "Bench";
-    SetActionStatusMessage("Step 1 of 5: Updating the HCP's current status...");
-    await runStep("update_hcp_status", () => UpdateUserCurrentstatusInHCPView(HCA_Id, finalCareTakerStatus, loggedInEmail), "Could not confirm the HCP status update.");
-alert(Client_Id)
-    SetActionStatusMessage("Step 2 of 5: Updating the client's contact verification status...");
-    await runStep("update_client_verification", () => UpdateUserContactVerificationstatus(Client_Id, "Lost"), "Could not confirm the client verification update.");
-
-    SetActionStatusMessage("Step 3 of 5: Removing the deployment...");
-    await runStep("delete_deployment", () => DeleteDeployMent(Client_Id, HCA_Id, Month), "Deployment deletion failed or could not be confirmed.");
-
-    SetActionStatusMessage("Step 4 of 5: Saving the termination reason...");
-    await runStep("save_termination_reason", () => PostReason(HCA_Id, Client_Id, selectedReason, otherReason, terminationDate, terminationTime), "Could not confirm the termination reason was saved.");
-
-    SetActionStatusMessage("Step 4 of 5: Saving termination details...");
-    await runStep("save_termination_details", () => InserTerminationData(
-      Client_Id, HCA_Id, HCA_Name, name, email, contact, location, HCAContact,
-      TimeSheet, ClientAttendance, TerminatedTimeSheet, TerminationInfo.ServiceState, otp, Month,ServiceCharge,
-StartDate,
-EndDate
-    ), "Could not confirm the termination details were saved.");
-
-    // Refresh failure is separate from the already-saved termination writes.
-    const refreshStartedAt = Date.now();
-    logStep("refresh_dashboard", "started", refreshStartedAt);
-    try {
-     
-      const response = await axios.post("/api/AdminPageInfo", {
-        userId, Month: `${SearchYear}-${SearchMonth}`,
-        refreshType: ["registeredUsers", "deployment"],
-      });
-      
-      dispatch(SetDeploymentInfo(response.data?.data?.deployedLength || 0));
-      logStep("refresh_dashboard", "succeeded", refreshStartedAt, response.status);
-      SetActionStatusMessage("Termination completed successfully. Dashboard data is refreshed.");
-    } catch (error: any) {
-      logStep("refresh_dashboard", "failed", refreshStartedAt,
-        typeof error?.response?.status === "number" ? error.response.status : undefined,
-        typeof error?.code === "string" ? error.code : "REFRESH_FAILED");
-      SetActionStatusMessage("Termination was saved successfully, but the dashboard could not be refreshed. Please retry the dashboard refresh.");
-    }
-  } catch (error: any) {
-    const errorMessage = error?.response?.data?.message || error?.message || "Termination could not be completed. Please contact support before retrying.";
     setFormError(errorMessage);
-    SetActionStatusMessage(`Termination stopped before all updates were confirmed: ${errorMessage}`);
+
+    SetActionStatusMessage(
+      `Termination stopped before all updates were confirmed: ${errorMessage}`
+    );
+
   } finally {
     submissionInProgress.current = false;
     setSubmitting(false);
   }
 };
+
 
     if (!show) return (
         <div className="w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

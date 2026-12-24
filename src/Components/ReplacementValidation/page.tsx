@@ -187,7 +187,11 @@ const [ShowAvaialbleList,setShowAvaialbleList]=useState(false)
 
   const [clientConcern, setClientConcern] = useState<YesNo>("");
   const [clientConcernNote, setClientConcernNote] = useState("");
+const [handover, setHandover] = useState<YesNo>("");
 
+const [replacementType, setReplacementType] = useState<
+  "Live" | "Virtual" | ""
+>("");
   const [companyConcern, setCompanyConcern] = useState<YesNo>("");
   const [companyConcernNote, setCompanyConcernNote] = useState("");
 const [ActionStatusMessage, SetActionStatusMessage] = useState<string>("");
@@ -1548,7 +1552,15 @@ AdminUI?.scrollIntoView({behavior:'smooth'})
 
   const validateBeforeSubmit = () => {
     if (!validateParentData()) return false;
+if (!handover) {
+  alert("Please select Handover status.");
+  return false;
+}
 
+if (!replacementType) {
+  alert("Please select Replacement Type.");
+  return false;
+}
     if (!endDate) {
       alert("Please select HCA End Date.");
       return false;
@@ -1776,16 +1788,24 @@ const UpdateReplacement = async (
     // }
 
     // Prepare replacement information
-    const ImpReplacementInformation = {
-      LeavingMode: leavingMode,
-      otherLeavingMode: otherLeavingMode,
-      privacyConfirmed: privacyConfirmed ? "Yes" : "No",
-      clientConcern,
-      clientConcernNote,
-      companyConcern,
-      companyConcernNote,
-      checkDone,
-    };
+  const ImpReplacementInformation = {
+  LeavingMode: leavingMode,
+  otherLeavingMode: otherLeavingMode,
+
+  privacyConfirmed: privacyConfirmed ? "Yes" : "No",
+
+  clientConcern,
+  clientConcernNote,
+
+  companyConcern,
+  companyConcernNote,
+
+  checkDone,
+
+  // New Replacement Information
+  Handover: handover,
+  ReplacementType: replacementType,
+};
 
     const TimeStampData = `${
       Sign_in_UserInfo?.FirstName ||loggedInEmail
@@ -2787,7 +2807,51 @@ email || "");
                 )}
               </div>
             </section>
+<section>
+  <SectionTitle
+    title="Handover & Replacement Type"
+    icon={<UserCheck size={17} />}
+  />
 
+  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+    {/* Handover */}
+    <div className="rounded-2xl border border-slate-400 p-4">
+      <YesNoField
+        label="Handover"
+        value={handover}
+        onChange={setHandover}
+      />
+    </div>
+
+    {/* Replacement Type */}
+    <div className="rounded-2xl border border-slate-400 p-4">
+
+      <label className="block text-sm font-semibold text-slate-700 mb-3">
+        Replacement Type
+      </label>
+
+      <div className="grid grid-cols-2 gap-3">
+        {(["Live", "Virtual"] as const).map((type) => (
+          <button
+            key={type}
+            type="button"
+            onClick={() => setReplacementType(type)}
+            className={`rounded-xl border px-4 py-3 text-sm font-semibold transition-all ${
+              replacementType === type
+                ? "bg-[#145DA0] text-white border-[#145DA0]"
+                : "bg-white text-slate-600 border-slate-300 hover:border-[#145DA0]"
+            }`}
+          >
+            {type}
+          </button>
+        ))}
+      </div>
+
+    </div>
+
+  </div>
+</section>
             <section>
               <SectionTitle
                 title="Company Concern"

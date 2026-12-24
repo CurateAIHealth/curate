@@ -1770,7 +1770,7 @@ const UpdatePopup = async (a: any) => {
       <p className="text-[9px] text-gray-500 leading-none mt-1">
         Per Day:
         <span className="ml-1 font-semibold text-green-600">
-          {Math.round(Number(GetHCPPayment(user.userId)) / getDaysInMonthForMonthName(SearchMonth,SearchYear))}
+          {Math.round(Number(GetHCPPayment(user.userId)) / 30)}
         </span>
       </p>
     </div>
