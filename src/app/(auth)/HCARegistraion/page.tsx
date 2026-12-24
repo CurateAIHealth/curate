@@ -66,6 +66,9 @@ export default function DoctorProfileForm() {
   const [isOtherPreviousHealthProblems, setIsOtherPreviousHealthProblems] = useState(false);
   const [OtherDeformity,setOtherDeformity]=useState(false)
   const [OtherPermanentCity,setOtherPermanentCity]=useState(false)
+  const [referralSources, setReferralSources] = useState<string[]>([]);
+const [loadingReferralSources, setLoadingReferralSources] = useState(false);
+const [addingReferralSource, setAddingReferralSource] = useState(false);
    const [OtherBankName,setOtherBankName]=useState(false)
   const [OtherCurrentCity,setOtherCurrentCity]=useState(false)
   const [isOtherCurrentHealthProblems,setisOtherCurrentHealthProblems]=useState(false)
@@ -215,9 +218,78 @@ const documentLabels: Record<string, string> = {
   }
 
   const router = useRouter();
+useEffect(() => {
+  const fetchReferralSources = async () => {
+    try {
+      setLoadingReferralSources(true);
 
+      const { data } = await axios.get("/api/SourceofReferral");
 
+      if (data.success) {
+        setReferralSources(data.data || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch referral sources:", error);
+    } finally {
+      setLoadingReferralSources(false);
+    }
+  };
 
+  fetchReferralSources();
+}, []);
+
+const handleAddReferralSource = async () => {
+  const name = form.sourceOfReferral.trim();
+
+  if (!name) {
+    showWarningPopup("Please enter a referral source name.");
+    return;
+  }
+
+  try {
+    setAddingReferralSource(true);
+
+    const { data } = await axios.post("/api/SourceofReferral", {
+      name,
+    });
+
+    if (data.success) {
+      // Immediately update dropdown
+      setReferralSources((prev) =>
+        [...new Set([...prev, data.data])].sort((a, b) =>
+          a.localeCompare(b)
+        )
+      );
+
+      // Select the newly added source
+      setForm((prev) => ({
+        ...prev,
+        sourceOfReferral: data.data,
+      }));
+
+      setIsOtherReferal(false);
+    }
+  } catch (error: any) {
+    if (error.response?.status === 409) {
+      const existingName = error.response.data.data;
+
+      setForm((prev) => ({
+        ...prev,
+        sourceOfReferral: existingName,
+      }));
+
+      setIsOtherReferal(false);
+
+      showWarningPopup("This referral source already exists. Existing name selected.");
+    } else {
+      showWarningPopup(
+        error.response?.data?.message || "Failed to add referral source."
+      );
+    }
+  } finally {
+    setAddingReferralSource(false);
+  }
+};
 
 
 const isValidAadhaar = (value: string) => /^\d{12}$/.test(value);
@@ -355,7 +427,7 @@ const [otpVerified, setOtpVerified] = useState(false);
   const [whatsappVerificationStatus, setWhatsappVerificationStatus] = useState<WhatsAppVerificationStatus>("idle");
   const [verificationReferenceCode, setVerificationReferenceCode] = useState("");
   const [whatsappVerificationMessage, setWhatsappVerificationMessage] = useState("");
-
+console.log("CurrentUserType:", form?.sourceOfReferral);
   const initiateWhatsAppVerification = async () => {
     if (!isValidIndianMobile(form.mobileNumber)) {
       setWhatsappVerificationStatus("error");
@@ -3850,50 +3922,81 @@ form.HusbendContact!=="Not Available"&&
               Referral Details
             </h3>
             <div className=" md:flex flex-col ">
-            <div className="flex flex-col gap-1 p-1">
+  
+<div className="flex flex-col gap-1 p-1">
   <label className="text-sm font-medium text-gray-600">
     Source of Referral
   </label>
 
   <select
     name="sourceOfReferral"
-    value={form?.sourceOfReferral ?? ""}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setForm({ ...form, sourceOfReferral: value === "Other" ? '' : value });
-                    setIsOtherReferal(value === 'Other')
+    value={IsOtherReferal ? "Other" : form.sourceOfReferral || ""}
+    disabled={loadingReferralSources}
+    onChange={(e) => {
+      const value = e.target.value;
 
-
-                  }}
+      if (value === "Other") {
+        setForm((prev) => ({
+          ...prev,
+          sourceOfReferral: "",
+        }));
+        setIsOtherReferal(true);
+      } else {
+        setForm((prev) => ({
+          ...prev,
+          sourceOfReferral: value,
+        }));
+        setIsOtherReferal(false);
+      }
+    }}
     className="border border-gray-300 p-2 h-10 rounded-lg
-               focus:ring-2 focus:ring-blue-300 focus:border-transparent
-               transition-all bg-white"
+      focus:ring-2 focus:ring-blue-300 focus:border-transparent
+      transition-all bg-white"
   >
-    <option value="">Select Source of Referral</option>
+    <option value="">
+      {loadingReferralSources
+        ? "Loading referral sources..."
+        : "Select Source of Referral"}
+    </option>
 
-    {[...FilterdImportedVendorName,"Other"].map((source:any) => (
+    {referralSources.map((source) => (
       <option key={source} value={source}>
         {source}
       </option>
     ))}
+
+    <option value="Other">Other</option>
   </select>
 
-  {IsOtherReferal&&
-    <input
-    id="sourceOfReferral"
-    type="Text"
-    name="sourceOfReferral"
-    value={form?.sourceOfReferral ?? ""}
-    placeholder='Enter Other Source Name'
-    onChange={handleChange}
-    className="border border-gray-300 p-3 h-10 mt-1 rounded-lg
-               focus:ring-2 focus:ring-blue-300 focus:border-transparent
-               transition-all"
-  />}
-  
+  {IsOtherReferal && (
+    <div className="flex flex-col gap-2 mt-2">
+      <input
+        id="sourceOfReferral"
+        type="text"
+        name="sourceOfReferral"
+        value={form.sourceOfReferral || ""}
+        placeholder="Enter New Referral Source Name"
+        onChange={handleChange}
+        className="border border-gray-300 p-3 h-10 rounded-lg
+          focus:ring-2 focus:ring-blue-300 focus:border-transparent"
+      />
 
-
+      <button
+        type="button"
+        onClick={handleAddReferralSource}
+        disabled={addingReferralSource}
+        className="bg-teal-600 hover:bg-teal-700
+          disabled:opacity-50 text-white font-semibold
+          rounded-lg px-4 py-2 transition-all"
+      >
+        {addingReferralSource
+          ? "Adding..."
+          : "Add Referral Source"}
+      </button>
+    </div>
+  )}
 </div>
+
 <div className="flex flex-col gap-1 p-1">
   <label className="text-sm font-medium text-gray-600">
     Referral Source Type

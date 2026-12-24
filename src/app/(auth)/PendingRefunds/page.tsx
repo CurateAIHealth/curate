@@ -451,75 +451,7 @@ const [refundCreationMessage, setRefundCreationMessage] = useState("");
       item?.ServiceStartDate ?? item?.SeriviceStartDate ?? item?.StartDate ?? item?.DeployDate
     )}`;
 
-  const updateRefundProcessingStatus = async (
-    item: any,
-    nextStatus: RefundProcessingStatus
-  ) => {
-    const clientId =
-      item?.ClientId ?? item?.ClienId ?? item?.Client_Id ?? item?.ClientID;
-    const serviceStartDate =
-      item?.ServiceStartDate ?? item?.SeriviceStartDate ?? item?.StartDate ?? item?.DeployDate;
-    const key = getRefundProcessingStatusKey(item);
 
-    if (!clientId || !serviceStartDate || !["Pending", "Completed"].includes(nextStatus)) {
-      setRefundProcessingStatusMessages((current) => ({
-        ...current,
-        [key]: { message: "Client ID or service start date is missing.", success: false },
-      }));
-      return;
-    }
-
-    setUpdatingRefundStatusKey(key);
-    setRefundProcessingStatusMessages((current) => {
-      const updated = { ...current };
-      delete updated[key];
-      return updated;
-    });
-
-    try {
-      const response = await axios.post("/api/Invoice/UpdateRefundProcessingStatus", {
-        Client_Id: clientId,
-        ServiceStartDate: serviceStartDate,
-        RefundProcessingStatus: nextStatus,
-      });
-console.log("UpdateRefundProcessingStatus: API response", response);
-      if (response?.data?.success !== true) {
-        throw new Error(
-          response?.data?.message || "Unable to update refund processing status."
-        );
-      }
-
-      setFetchedInfo((current) =>
-        current.map((record: any) => {
-          const recordClientId =
-            record?.ClientId ?? record?.ClienId ?? record?.Client_Id ?? record?.ClientID;
-          const recordStartDate =
-            record?.ServiceStartDate ?? record?.SeriviceStartDate ?? record?.StartDate ?? record?.DeployDate;
-          return String(recordClientId) === String(clientId) &&
-            getDateKey(recordStartDate) === getDateKey(serviceStartDate)
-            ? { ...record, RefundProcessingStatus: nextStatus }
-            : record;
-        })
-      );
-      setRefundProcessingStatusMessages((current) => ({
-        ...current,
-        [key]: { message: "Status updated successfully.", success: true },
-      }));
-    } catch (error: any) {
-      setRefundProcessingStatusMessages((current) => ({
-        ...current,
-        [key]: {
-          message:
-            error?.response?.data?.message ||
-            error?.message ||
-            "Unable to update refund processing status.",
-          success: false,
-        },
-      }));
-    } finally {
-      setUpdatingRefundStatusKey("");
-    }
-  };
 
   const getTeamNumber = useCallback(
     (clientId: any) => {
@@ -560,11 +492,13 @@ const refundRecords = Array.isArray(response)
       .map((item: any) => ({
         ...item,
         RefundProcessingStatus:
-          item?.RefundProcessingStatus === "Completed" ? "Completed" : "Pending",
+          item?.RefundProcessingStatus || "Pending",
         TotalDue: Number(item?.TotalDue || 0),
         TotalRefund: Number(item?.TotalRefund || 0),
         FinalClientDue: Number(item?.FinalClientDue || 0),
         SettlementStatus: item?.SettlementStatus || "Settled",
+   
+
       }))
   : [];
 
@@ -1370,11 +1304,22 @@ HCA_Id:AttenseceInformation.HCA_Id
     activeTeam,
   ]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredRefunds.length / pageSize));
-  const paginatedRefunds = filteredRefunds.slice(
-    (page - 1) * pageSize,
-    page * pageSize
-  );
+ // Hide completed refund processing records from the table.
+const visibleRefunds = filteredRefunds.filter(
+  (item: any) =>
+    String(item?.RefundProcessingStatus || "").trim() !== "Completed"
+);
+
+// Pagination
+const totalPages = Math.max(
+  1,
+  Math.ceil(visibleRefunds.length / pageSize)
+);
+
+const paginatedRefunds = visibleRefunds.slice(
+  (page - 1) * pageSize,
+  page * pageSize
+);
   const requestedMonth = Number(month ?? monthFilter);
   const requestedYear = Number(year ?? yearFilter);
   const calendarMonth =
@@ -2166,7 +2111,7 @@ const attendanceRecord =
                         Refund Amount
                       </th>
                       <th className="px-3 py-3 font-semibold">Settlement</th>
-                      <th className="px-3 py-3 font-semibold">Updated Status</th>
+                     
                       <th className="px-3 py-3 font-semibold">Refund Date</th>
                       <th className="px-3 py-3 text-center font-semibold">
                         Attendance
@@ -2228,44 +2173,7 @@ const attendanceRecord =
                             {item.SettlementStatus || "Not Available"}
                           </span>
                         </td>
-                        <td className="px-3 py-3">
-                          {(() => {
-                            const statusKey = getRefundProcessingStatusKey(item);
-                            const isUpdating = updatingRefundStatusKey === statusKey;
-                            const processingStatus: RefundProcessingStatus =
-                              item.RefundProcessingStatus === "Completed" ? "Completed" : "Pending";
-                            const message = refundProcessingStatusMessages[statusKey];
-                            return (
-                              <div className="min-w-[150px]">
-                                <div className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 ${
-                                  processingStatus === "Completed"
-                                    ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]"
-                                    : "border-[#fde68a] bg-[#fffbeb] text-[#b45309]"
-                                }`}>
-                                  <span className="text-[10px] font-semibold">{processingStatus}</span>
-                                  <select
-                                    aria-label={`Refund processing status for ${item.ClientName || item.ClientId}`}
-                                    value={processingStatus}
-                                    disabled={isUpdating}
-                                    onChange={(event) =>
-                                      updateRefundProcessingStatus(item, event.target.value as RefundProcessingStatus)
-                                    }
-                                    className="max-w-[84px] cursor-pointer bg-transparent text-[10px] font-semibold outline-none disabled:cursor-not-allowed"
-                                  >
-                                    <option value="Pending">Pending</option>
-                                    <option value="Completed">Completed</option>
-                                  </select>
-                                  {isUpdating && <RefreshCw size={12} className="animate-spin" />}
-                                </div>
-                                {message && (
-                                  <p className={`mt-1 text-[10px] ${message.success ? "text-[#047857]" : "text-[#be123c]"}`}>
-                                    {message.message}
-                                  </p>
-                                )}
-                              </div>
-                            );
-                          })()}
-                        </td>
+                       
                         <td className="whitespace-nowrap px-3 py-3 text-xs text-[#475569]">
                           {formatDate(item.RefundDate)}
                         </td>
@@ -2319,183 +2227,7 @@ const attendanceRecord =
                 </table>
               </div>
 
-              {/* Mobile and tablet cards */}
-              <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 xl:hidden">
-                {paginatedRefunds.map((item: any, index: number) => (
-                  <article
-                    key={`${item.ClientId}-${item.ServiceStartDate}-${index}`}
-                    className="min-w-0 rounded-xl border border-[#e2e8f0] bg-[#ffffff] p-4"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-sm font-bold text-[#0f172a]">
-                          {item.ClientName || "-"}
-                        </h3>
-                        <p className="mt-1 break-all font-mono text-[10px] text-[#94a3b8]">
-                          {item.ClientId || "-"}
-                        </p>
-                        <p className="mt-1 text-xs text-[#64748b]">
-                          {item.PatientName || "-"}
-                        </p>
-                      </div>
-                      <StatusBadge status={item.RefundStatus} />
-                    </div>
-
-                    {(() => {
-                      const statusKey = getRefundProcessingStatusKey(item);
-                      const isUpdating = updatingRefundStatusKey === statusKey;
-                      const processingStatus: RefundProcessingStatus =
-                        item.RefundProcessingStatus === "Completed" ? "Completed" : "Pending";
-                      const message = refundProcessingStatusMessages[statusKey];
-                      return (
-                        <div className="mt-3">
-                          <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[#64748b]">
-                            Updated Status
-                          </label>
-                          <div className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 ${
-                            processingStatus === "Completed"
-                              ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#047857]"
-                              : "border-[#fde68a] bg-[#fffbeb] text-[#b45309]"
-                          }`}>
-                            <span className="text-xs font-semibold">{processingStatus}</span>
-                            <select
-                              aria-label={`Refund processing status for ${item.ClientName || item.ClientId}`}
-                              value={processingStatus}
-                              disabled={isUpdating}
-                              onChange={(event) =>
-                                updateRefundProcessingStatus(item, event.target.value as RefundProcessingStatus)
-                              }
-                              className="rounded-lg border border-current bg-[#ffffff] px-2 py-1 text-xs font-semibold outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              <option value="Pending">Pending</option>
-                              <option value="Completed">Completed</option>
-                            </select>
-                            {isUpdating && <RefreshCw size={14} className="animate-spin" />}
-                          </div>
-                          {message && (
-                            <p className={`mt-1 text-[11px] ${message.success ? "text-[#047857]" : "text-[#be123c]"}`}>
-                              {message.message}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })()}
-
-                    <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[#f8fafc] p-3 sm:grid-cols-3">
-                      <div>
-                        <p className="text-[10px] text-[#94a3b8]">
-                          Service start
-                        </p>
-                        <p className="mt-1 text-xs font-semibold text-[#334155]">
-                          {formatDate(item.ServiceStartDate)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] text-[#94a3b8]">
-                          Service state
-                        </p>
-                        <p className="mt-1 text-xs font-semibold text-[#334155]">
-                          {item.ServiceState || "-"}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] text-[#94a3b8]">Team</p>
-                        <p className="mt-1 text-xs font-semibold text-[#334155]">
-                          {item.Team === "Not Entered"
-                            ? item.Team
-                            : `Team ${item.Team}`}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] text-[#94a3b8]">
-                          Service amount
-                        </p>
-                        <p className="mt-1 text-xs font-semibold text-[#334155]">
-                          {formatCurrency(item.TotalServiceAmount)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] text-[#94a3b8]">Refund days</p>
-                        <p className="mt-1 text-xs font-semibold text-[#334155]">
-                          {item.RefundDays || 0}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] text-[#94a3b8]">
-                          Refund amount
-                        </p>
-                        <p className="mt-1 text-xs font-bold text-[#0f766e]">
-                          {formatCurrency(item.RefundAmount)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] text-[#94a3b8]">
-                          Settlement
-                        </p>
-                        <p className={`mt-1 text-xs font-semibold ${
-                          item.SettlementStatus === "Client Due"
-                            ? "text-[#b45309]"
-                            : item.SettlementStatus === "Company Due"
-                              ? "text-[#be123c]"
-                              : item.SettlementStatus === "Settled"
-                                ? "text-[#047857]"
-                                : "text-[#64748b]"
-                        }`}>
-                          {item.SettlementStatus || "Not Available"}
-                        </p>
-                      </div>
-                      <div className="col-span-2 sm:col-span-3">
-                        <p className="text-[10px] text-[#94a3b8]">Refund date</p>
-                        <p className="mt-1 text-xs font-semibold text-[#334155]">
-                          {formatDate(item.RefundDate)}
-                        </p>
-                      </div>
-                      <div className="col-span-2 flex items-center justify-between sm:col-span-3">
-                        <p className="text-[10px] text-[#94a3b8]">Attendance</p>
-                        <button
-                          type="button"
-                          onClick={() => GetClientAttendance(item)}
-                          disabled={isAttendanceLoading}
-                          aria-busy={isAttendanceLoading}
-                          className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#99f6e4] bg-[#f0fdfa] px-3 py-2 text-xs font-semibold text-[#115e59] transition hover:border-[#14b8a6] hover:bg-[#0f766e] hover:text-[#ffffff] focus:outline-none focus:ring-2 focus:ring-[#2dd4bf] focus:ring-offset-2"
-                        >
-                          {isAttendanceLoading ? (
-                            <RefreshCw size={14} className="animate-spin" />
-                          ) : (
-                            <Eye size={14} />
-                          )}
-                          {isAttendanceLoading ? "Loading..." : "Preview"}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedRefund(item);
-                          setShowDetails(true);
-                        }}
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#e2e8f0] px-3 py-2.5 text-xs font-semibold text-[#475569] hover:bg-[#f8fafc]"
-                      >
-                        <Eye size={14} />
-                        View details
-                      </button>
-                    <button
-                              type="button"
-                              onClick={() =>
-                               GetPendingRefundDetails(item)
-                              }
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#0f766e] px-3 py-2 text-[11px] font-semibold text-[#ffffff] transition hover:bg-[#115e59]"
-                            >
-                              Proceed
-                              <ArrowUpRight size={13} />
-                            </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-
+             
               {/* Pagination */}
               <div className="flex flex-col gap-3 border-t border-[#e2e8f0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-[#64748b]">

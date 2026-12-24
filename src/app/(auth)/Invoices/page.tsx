@@ -17,6 +17,7 @@ import PassbookPopup from "@/Components/Trasactions/page";
 import { ImportedinvoiceData, IndianStates, teams, } from "@/Lib/Content";
 import EmptyState from "@/Components/NoDeployments/page";
 import axios from "axios";
+import RefundPaymentPopup from "@/Components/RefundPaymentPopup/page";
 
 
 type InvoiceStatus = "Draft" | "Sent" | "Overdue";
@@ -43,6 +44,8 @@ export default function InvoicesPage() {
   const [isAdvancedFilterActive, setIsAdvancedFilterActive] = useState(false);
   const [loading, setLoading] = useState(false);
   const [openPaymentMethods, setOpenPaymentMethods] = useState(false);
+  const [showRefundPayment, setShowRefundPayment] = useState(false);
+const [refundSubmitting, setRefundSubmitting] = useState(false);
   const [PaymentInformation,SetPaymentInformation]=useState<any>()
   const [isChecking, setisChecking] = useState(true)
   const [isSending, setIsSending] = useState(false);
@@ -64,7 +67,7 @@ const [activeTab, setActiveTab] = useState("due");
   const pageSize = 4;
 const invoiceEditStatus = useSelector((s: any) => s.InvoiceEditStatus);
 const ShowMailTemplate=useSelector((A:any)=>A.RevertInvoices)
-
+console.log("ShowMailTemplate:", PaymentInformation);
 const refreshInvoices = async (showLoader = true) => {
   try {
     if (showLoader) {
@@ -366,7 +369,44 @@ const GetTeamNumber = (A: any) => {
   }
 };
 
+const HandleRecordRefundPayment = async (data: any) => {
+  try {
+    setRefundSubmitting(true);
 
+    console.log("Refund Payment Data:", data);
+
+    const response = await axios.post(
+      "/api/Refund/RecordRefundPayment",
+      data
+    );
+
+    if (!response.data?.success) {
+      throw new Error(
+        response.data?.message || "Refund payment failed"
+      );
+    }
+
+    alert("Refund payment recorded successfully!");
+
+    setOpenPaymentMethods(false);
+
+    await refreshInvoices(false);
+
+  } catch (error: any) {
+    console.error("Refund Payment Error:", error);
+
+    alert(
+      error?.response?.data?.message ||
+      error?.message ||
+      "Unable to record refund payment"
+    );
+
+    throw error;
+
+  } finally {
+    setRefundSubmitting(false);
+  }
+};
 
   const EditInvoice = async (id: any) => {
     try {
@@ -1284,13 +1324,33 @@ CheckPaymentStatus:CurrentPaymentStatus
         Download Invoices
       </button>
     </div>
+
+    {PaymentInformation?.PaymentStatus
+?<RefundPaymentPopup
+  open={openPaymentMethods}
+  loading={refundSubmitting}
+    ClientId={PaymentInformation?.
+ClienId || PaymentInformation?.ClienId || ""}
+  ServiceStartDate={
+    PaymentInformation?.
+StartDate
+ ||
+    PaymentInformation?.SeriviceStartDate ||
+    ""
+  }
+  RefundAmount={Number(PaymentInformation?.
+RefundAmount
+ || 0)}
+   onClose={() => setOpenPaymentMethods(false)}
+  onSubmit={HandleRecordRefundPayment}
+/>:
    <PaymentPopup
         open={openPaymentMethods}
         loading={loading}
       ImportedAmount={PaymentInformation?.balanceDue}
         onClose={() => setOpenPaymentMethods(false)}
         onSubmit={(Data:any)=>UpdatePaymentStatus(Data)}
-      />
+      />}
    
 {filteredInvoices.length > 0 ? (
   <div className="w-full overflow-hidden rounded-xl border border-gray-200 bg-white">
@@ -2078,10 +2138,10 @@ alert(inv.ClienId)
                   >
 
                     <span>
-                      {inv.PaymentStatus ? "Received" : "Due"}
+                      {!inv.PaymentStatus ? "Received" : "Due"}
                     </span>
 
-                    {!inv.PaymentStatus && (
+                  
 
                       <button
                         className="
@@ -2098,10 +2158,10 @@ alert(inv.ClienId)
                           setOpenPaymentMethods(true);
                         }}
                       >
-                        Record
+                        {inv.PaymentStatus ? "Refund" : "Record Payment"}
                       </button>
 
-                    )}
+                 
 
                   </div>
 

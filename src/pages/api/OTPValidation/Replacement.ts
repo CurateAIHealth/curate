@@ -75,7 +75,7 @@ export default async function handler(
     if (status !== "All Statuses") {
       filter.Status = status;
     }
-console.log("Filters:", `${year}-${month}`);
+
     // Month and Year filter using Monthkey
     if (month !== "All Months" && year !== "All Years") {
       filter.Month = `${year}-${month}`;
@@ -113,9 +113,7 @@ console.log("Filters:", `${year}-${month}`);
     }
 
    
-const ReasonsCollection = db.collection(
-  "TerminationandReplacementReasons"
-);
+
 
 const records = await replacementCollection
   .aggregate([

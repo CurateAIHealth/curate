@@ -130,11 +130,17 @@ const financialSummary = monthlyData.reduce(
       ? month.freezeDaysRefund
       : [];
 
-    const received = transactions.reduce(
-      (sum: number, txn: any) =>
-        sum + Number(txn?.amount || 0),
-      0
-    );
+const received = transactions.reduce(
+  (sum: number, txn: any) => {
+    const isRefund =
+      String(txn?.paymentType || "").toLowerCase() === "refund";
+
+    return isRefund
+      ? sum
+      : sum + Number(txn?.amount || 0);
+  },
+  0
+);
 
     const additionalCharges = charges.reduce(
       (sum: number, item: any) =>
@@ -252,23 +258,36 @@ const invoiceDate =
   }
 
   // Client payments: Credit (retain the actual transaction ID)
-  const transactions = Array.isArray(month.Trasaction)
-    ? month.Trasaction
-    : [];
 
-  transactions.forEach((txn: any) => {
-    const amount = Number(txn.amount || 0);
-    if (amount <= 0) return;
+// Client payments and refunds
+const transactions = Array.isArray(month.Trasaction)
+  ? month.Trasaction
+  : [];
 
-    ledgerEntries.push({
-      date: formatLedgerDate(txn.PaymentDate),
-      description: `Payment - ${txn.paymentMethod || "Payment"}`,
-      transactionId: txn.transactionId || "-",
-      debit: 0,
-      credit: amount,
-      sortDate: parseLedgerDate(txn.PaymentDate),
-    });
+transactions.forEach((txn: any) => {
+  const amount = Number(txn.amount || 0);
+
+  if (!Number.isFinite(amount) || amount <= 0) return;
+
+  const isRefund =
+    String(txn.paymentType || "").toLowerCase() === "refund";
+
+  ledgerEntries.push({
+    date: formatLedgerDate(txn.PaymentDate),
+
+    description: isRefund
+      ? `Refund to Client - ${(txn.paymentMethod || "Payment").toUpperCase()}`
+      : `Payment - ${(txn.paymentMethod || "Payment").toUpperCase()}`,
+
+    transactionId: txn.transactionId || "-",
+
+    // Refunds and incoming payments have opposite directions
+    debit: isRefund ? amount : 0,
+    credit: isRefund ? 0 : amount,
+
+    sortDate: parseLedgerDate(txn.PaymentDate),
   });
+});
 
   // Additional charges: Debit
   const charges = Array.isArray(month.additionalCharges)
@@ -358,6 +377,13 @@ const finalLedger = ledgerEntries.map((entry) => {
 const totalDebit = finalLedger.reduce((sum, item) => sum + item.debit, 0);
 const totalCredit = finalLedger.reduce((sum, item) => sum + item.credit, 0);
 const finalBalance = totalDebit - totalCredit;
+const totalRefund = finalLedger.reduce(
+  (sum, item) =>
+    item.description.startsWith("Refund to Client")
+      ? sum + item.debit
+      : sum,
+  0
+);
 
 console.log("WHOLE CLIENT FINANCIAL SUMMARY", {
   ...financialSummary,
@@ -897,22 +923,46 @@ setActionMessage("Sending Transaction History via Email...");
               )}
             </tbody>
             {finalLedger.length > 0 && (
-              <tfoot className="bg-slate-100 font-bold">
-                <tr>
-                  <td colSpan={3} className="p-3 text-slate-700">
-                    Closing Summary
-                  </td>
-                  <td className="whitespace-nowrap p-3 text-right text-red-600">
-                    ₹{totalDebit.toLocaleString("en-IN")}
-                  </td>
-                  <td className="whitespace-nowrap p-3 text-right text-emerald-600">
-                    ₹{totalCredit.toLocaleString("en-IN")}
-                  </td>
-                  <td className="whitespace-nowrap p-3 text-right text-slate-900">
-                    ₹{finalBalance.toLocaleString("en-IN")}
-                  </td>
-                </tr>
-              </tfoot>
+         <tfoot className="bg-slate-100 font-bold">
+  {/* Refund Highlight */}
+  {totalRefund > 0 && (
+    <tr className="bg-red-50">
+      <td
+        colSpan={3}
+        className="border-t border-red-200 p-3 font-bold text-red-700"
+      >
+        ↗ Refund to Client
+      </td>
+
+      <td className="p-3 text-right font-bold text-red-700">
+        ₹{totalRefund.toLocaleString("en-IN")}
+      </td>
+
+      <td className="p-3 text-right text-red-400">-</td>
+
+      <td className="p-3 text-right text-red-700">-</td>
+    </tr>
+  )}
+
+  {/* Closing Summary */}
+  <tr className="bg-slate-100">
+    <td colSpan={3} className="p-3 text-slate-700">
+      Closing Summary
+    </td>
+
+    <td className="whitespace-nowrap p-3 text-right text-red-600">
+      ₹{totalDebit.toLocaleString("en-IN")}
+    </td>
+
+    <td className="whitespace-nowrap p-3 text-right text-emerald-600">
+      ₹{totalCredit.toLocaleString("en-IN")}
+    </td>
+
+    <td className="whitespace-nowrap p-3 text-right text-slate-900">
+      ₹{finalBalance.toLocaleString("en-IN")}
+    </td>
+  </tr>
+</tfoot>
             )}
           </table>
         </div>

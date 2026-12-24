@@ -73,6 +73,8 @@ ReplacementReason?: {
     companyConcern?: string;
     companyConcernNote?: string;
     checkDone?: string;
+      Handover?: "Yes" | "No" | "";
+  ReplacementType?: "Live" | "Virtual" | "";
   };
 }
 
@@ -445,9 +447,33 @@ onCountChange(data.length);
                         </div>
                       </td>
 
-                      <td className="px-4 py-4">—</td>
+                  <td className="px-4 py-4">
+  <span
+    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+      info?.Handover === "Yes"
+        ? "bg-emerald-50 text-emerald-700"
+        : info?.Handover === "No"
+        ? "bg-red-50 text-red-700"
+        : "bg-slate-100 text-slate-500"
+    }`}
+  >
+    {info?.Handover || "—"}
+  </span>
+</td>
 
-                      <td className="px-4 py-4">—</td>
+                  <td className="px-4 py-4">
+  <span
+    className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+      info?.ReplacementType === "Live"
+        ? "bg-blue-50 text-blue-700"
+        : info?.ReplacementType === "Virtual"
+        ? "bg-purple-50 text-purple-700"
+        : "bg-slate-100 text-slate-500"
+    }`}
+  >
+    {info?.ReplacementType || "—"}
+  </span>
+</td>
                     </tr>
                   );
                 })}

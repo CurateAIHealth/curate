@@ -876,7 +876,8 @@ setAttendenceInfo((prev: any) => {
 
         <div>
           <p className="text-[10px] uppercase tracking-[0.2em] text-[#ff1493] font-semibold">
-           {attendanceInfo.hcaName}
+         
+           {GetHCPFullName(attendanceInfo?.HCA_Id)?` ${GetHCPFullName(attendanceInfo?.HCA_Id)}`:attendanceInfo.hcaName}
           </p>
           <h2 className="text-lg md:text-xl font-bold text-slate-800">
             Attendance Dashboard

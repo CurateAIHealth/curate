@@ -1286,6 +1286,17 @@ export const UpdateStatusPayment = async (
 
     const amount = Number(UpdatedInformation.amount);
 
+    // Additional fields only for final settlement payments
+    const refundUpdate =
+      UpdatedInformation.FinalSettlement === true
+        ? {
+            RefundProcessingStatus: "Completed",
+            RefundPaidAmount: amount,
+            RefundPaidDate: UpdatedInformation.PaymentDate,
+            RefundPaymentUpdatedAt: new Date().toISOString(),
+          }
+        : {};
+
     const updateVerificationStatus = await collection.updateOne(
       {
         ClienId: FilterInfor.ClienId,
@@ -1298,9 +1309,8 @@ export const UpdateStatusPayment = async (
         $set: {
           PaymentStatus:
             UpdatedInformation.paymentType === "full",
+          ...refundUpdate,
         },
-
-
         $push: {
           Trasaction: {
             ...UpdatedInformation,

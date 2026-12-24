@@ -812,6 +812,7 @@ setShowClientAgreementPreview("Loading")
 
     return Number(address)
   };
+  console.log("RegisterdUsers", GetHCPPayment("005b3762-8830-4bf9-98ad-8cbcb40325ac"))
   const handleTeamChange = async (ClientInfo: any, team: any) => {
 
     SetActionStatusMessage("Please Wait.....")
@@ -4231,19 +4232,19 @@ Margin: ₹${Number(totalMargin || 0).toLocaleString("en-IN")}`
                           {c.StartDate}
                         </td>
                         <td className="px-2 py-3 font-semibold text-[11px] text-gray-900 break-words">
-                          {c.EndDate}
+                          {c.EndDate}{c.HCA_Id}
                         </td>
                         <td className="px-3 py-3 text-gray-700 text-xs">
                           {GetMonthlyCharges(c.Client_Id) === "Not Provided" ?
 
                             <div className="flex flex-col items-end leading-none text-right min-w-[70px]">
                               <span className="text-[11px] font-medium whitespace-nowrap">
-                                ₹{Math.round(Number(c.ServiceCharge) * getDaysInMonthForMonthName(SearchMonthName, SearchYear))}
+                                ₹{Math.round(Number(c.ServiceCharge||0) * getDaysInMonthForMonthName(SearchMonthName, SearchYear))}
                                 <span className="text-gray-500 text-[10px] ml-1">/M</span>
                               </span>
 
                               <span className="text-[11px] font-medium whitespace-nowrap mt-1">
-                                ₹{Math.round(Number(c.ServiceCharge))}
+                                ₹{Math.round(Number(c.ServiceCharge||0))}
                                 <span className="text-gray-500 text-[10px] ml-1">/D</span>
 
                               </span>
