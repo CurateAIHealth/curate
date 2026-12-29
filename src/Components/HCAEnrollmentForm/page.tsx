@@ -98,7 +98,20 @@ const handlePrint = () => {
 
   // Clone only the enrollment form
   const clonedForm = printElement.cloneNode(true) as HTMLElement;
+// Generate dynamic PDF filename
+const candidateName = [
+  form?.firstName,
+  form?.lastName,
+  form?.surname,
+]
+  .filter(Boolean)
+  .join('_')
+  .replace(/[^a-zA-Z0-9_-]/g, '');
 
+const fileName = `${candidateName || 'Candidate'}`;
+
+// Set document title (used as PDF filename)
+printWindow.document.title = fileName;
   clonedForm.id = 'hca-enrollment-print';
 
   printWindow.document.open();
@@ -107,7 +120,7 @@ const handlePrint = () => {
     <!DOCTYPE html>
     <html>
       <head>
-        <title>HCA Enrollment Form</title>
+        <title>${fileName} Enrollment Form</title>
         ${styles}
 
         <style>
