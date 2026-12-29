@@ -97,6 +97,9 @@ const [HCPVerificationOTP, setHCPVerificationOTP] = useState("");
         const [replacementReasons, setReplacementReasons] = useState<string[]>([
        
          ]);
+         const [goingToTakeService, setGoingToTakeService] = useState<YesNo>("");
+const [modeOfLeaving, setModeOfLeaving] = useState("");
+const [bagChecked, setBagChecked] = useState<YesNo>("");
            const [preparingQuestions, setpreparingQuestions] = useState(false)
                  const [newReplacementReason, setNewReplacementReason] = useState("");
                    const [ShowEditReasons, setShowEditReasons] = useState(false)
@@ -1114,7 +1117,28 @@ ReplacementQuestions
         SetActionStatusMessage("Failed to delete reason. Please try again.");
       }
     };
+    const failValidation = (message: string) => {
+  SetActionStatusMessage(message);
+  return;
+};
        const UpdateFreezeInformation = async () => {
+        if (!goingToTakeService) {
+  return failValidation(
+    "Please confirm whether the HCP is going to take service or not."
+  );
+}
+
+if (!modeOfLeaving.trim()) {
+  return failValidation(
+    "Please enter the mode of leaving."
+  );
+}
+
+if (!bagChecked) {
+  return failValidation(
+    "Please confirm whether the bag was checked or not."
+  );
+}
   if (submissionInProgress.current) return;
   submissionInProgress.current = true;
   setSubmitting(true);
@@ -1175,6 +1199,11 @@ ReplacementQuestions
       ExpectedFreezeDays: Number(expectedFreezeDays),
       AdditionalNotes: reasonNote.trim(),
       UpdatedCareTakerStatus: currentHCAStatus,
+      GoingToTakeServiceOrNot: goingToTakeService,
+
+ModeOfLeaving: modeOfLeaving.trim(),
+
+BagCheckedOrNot: bagChecked,
       CheckRequestedByClient: checkRequested,
       ClientConcern: clientConcern,
       ClientConcernNote: clientConcern === "Yes" ? clientConcernNote.trim() : "",
@@ -1406,6 +1435,48 @@ ReplacementQuestions
                     </div>
                     <div className="mt-4"><label className={labelClass}>Additional Notes (optional)</label><textarea rows={3} className={inputClass} value={reasonNote} onChange={(event) => setReasonNote(event.target.value)} placeholder="Add details about the freeze request..." /></div>
                       </section>
+                      <div className="mt-5 rounded-2xl border border-sky-200 bg-sky-50/50 p-4">
+  <div className="mb-4 flex items-center gap-2">
+    <ShieldCheck size={19} className="text-[#145DA0]" />
+    <h4 className="text-sm font-bold text-slate-800">
+      Service & Departure Confirmation
+    </h4>
+  </div>
+
+  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+
+    <div>
+      <YesNoField
+        label="Going to Take Service or Not?"
+        value={goingToTakeService}
+        onChange={setGoingToTakeService}
+      />
+    </div>
+
+    <div>
+      <label className={labelClass}>
+        Mode of Leaving
+      </label>
+
+      <input
+        type="text"
+        value={modeOfLeaving}
+        onChange={(e) => setModeOfLeaving(e.target.value)}
+        placeholder="Enter mode of leaving..."
+        className={inputClass}
+      />
+    </div>
+
+    <div>
+      <YesNoField
+        label="Bag Checked or Not?"
+        value={bagChecked}
+        onChange={setBagChecked}
+      />
+    </div>
+
+  </div>
+</div>
                 <div className="w-full mt-2">
                   <div className="flex items-center gap-2 mb-2 px-1">
                 

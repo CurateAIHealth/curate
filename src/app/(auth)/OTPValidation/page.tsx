@@ -15,6 +15,9 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import ReplacementTable from "@/Components/OTPValidationReplacementTable/page";
+import PlacementTable from "@/Components/OTPValidationPlacementTable/page";
+import TerminationOTPValidationTable from "@/Components/TerminationOTPValidationTable/page";
+import FreezeOTPValidationTable from "@/Components/FreezeOTPValidationTable/page";
 
 type ServiceType = "Placement" | "Replacement" | "Freeze" | "Termination";
 type ServiceStatus = "Active" | "Pending" | "Completed" | "On Hold";
@@ -91,10 +94,14 @@ const formatSource = (source: OtpSource) => source === "WhatsApp" ? "Whats App" 
 export default function ServiceManagementDashboard() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<ServiceType>("Placement");
+ const [FreezeCount, setFreezeCount] = useState(0);
   const [serviceState, setServiceState] = useState("All States");
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All Statuses");
-  const [replacementCount, setReplacementCount] = useState(0);
+  
+  const [placementCount, setPlacementCount] = useState(0);
+const [replacementCount, setReplacementCount] = useState(0);
+const [terminationCount, setTerminationCount] = useState(0);
   const today = new Date();
 
 const [monthFilter, setMonthFilter] = useState(
@@ -151,7 +158,17 @@ const [yearFilter, setYearFilter] = useState(
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
               <span className="rounded-lg border border-teal-100 bg-teal-50 px-3 py-2 text-teal-700">{stats.total} Records</span>
-              <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">Showing {filteredData.length} records</span>
+<span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+  Showing {
+    activeTab === "Placement"
+      ? placementCount
+      : activeTab === "Replacement"
+      ? replacementCount
+      : activeTab === "Freeze"
+      ? FreezeCount
+      : terminationCount
+  } records
+</span>
               <button onClick={() => router.push("/DashBoard")} className="flex w-full cursor-pointer items-center justify-center rounded-xl bg-gradient-to-br from-[#00A9A5] to-[#005f61] px-4 py-2 font-semibold text-white shadow-lg transition hover:from-[#01cfc7] hover:to-[#00403e] sm:w-auto">DashBoard</button>
             </div>
           </div>
@@ -161,12 +178,14 @@ const [yearFilter, setYearFilter] = useState(
               <Filter size={16} className="mr-1 text-slate-500" />
               {TABS.map(({ label, icon: Icon }) => {
                 const active = activeTab === label;
-          const count =
-  label === "Replacement"
+     const count =
+  label === "Placement"
+    ? placementCount
+    : label === "Replacement"
     ? replacementCount
-    : TEST_SERVICE_DATA.filter(
-        (item) => item.ServiceType === label
-      ).length;
+    : label === "Freeze"
+    ? FreezeCount
+    : terminationCount;
                 return <button key={label} type="button" onClick={() => setActiveTab(label)} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all ${active ? "border-[#0EA5A3] bg-[#0EA5A3] text-white shadow-sm" : "border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:bg-teal-50"}`}>
                   <Icon size={14} /> {label} <span className={`rounded-md px-1.5 py-0.5 text-[10px] ${active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"}`}>{count}</span>
                 </button>;
@@ -212,7 +231,34 @@ const [yearFilter, setYearFilter] = useState(
   yearFilter={yearFilter}
   onCountChange={setReplacementCount}
 />
-) : (
+) :activeTab === "Termination" ? (
+  <TerminationOTPValidationTable
+    serviceState={serviceState}
+    query={query}
+    statusFilter={statusFilter}
+    monthFilter={monthFilter}
+    yearFilter={yearFilter}
+    onCountChange={setTerminationCount}
+  />
+):activeTab === "Freeze" ? (
+  <FreezeOTPValidationTable
+    serviceState={serviceState}
+    query={query}
+    statusFilter={statusFilter}
+    monthFilter={monthFilter}
+    yearFilter={yearFilter}
+    onCountChange={setFreezeCount}
+  />
+) : activeTab === "Placement" ? (
+  <PlacementTable
+    serviceState={serviceState}
+    query={query}
+    statusFilter={statusFilter}
+    monthFilter={monthFilter}
+    yearFilter={yearFilter}
+    onCountChange={setPlacementCount}
+  />)
+ : (
   <div className="overflow-hidden rounded-sm border border-slate-100 bg-white/95 shadow-sm">
     <div className="max-h-[65vh] overflow-auto">
       <table className="w-full min-w-[1250px] border-collapse text-left">
@@ -281,7 +327,7 @@ const [yearFilter, setYearFilter] = useState(
           {filteredData.length === 0 && (
             <tr>
               <td colSpan={8} className="px-5 py-16 text-center">
-                No {activeTab.toLowerCase()} records found.
+                No {String(activeTab).toLowerCase()} records found.
               </td>
             </tr>
           )}

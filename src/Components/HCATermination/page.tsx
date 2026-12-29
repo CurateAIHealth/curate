@@ -123,6 +123,15 @@ const [HCPVerificationOTP, setHCPVerificationOTP] = useState("");
       const [HCPEmail, setHCPEmail] = useState("Loading");
       const [hcpProfilePic,sethcpProfilePic]=useState("")
     const [clientConcernNote, setClientConcernNote] = useState("");
+
+    // Additional termination handover and settlement details
+    const [refundStatus, setRefundStatus] = useState("");
+    const [bagCheckDone, setBagCheckDone] = useState<YesNo>("");
+    const [availabilityAfterTermination, setAvailabilityAfterTermination] = useState("");
+    const [totalMoneyPaid, setTotalMoneyPaid] = useState("");
+    const [balanceDue, setBalanceDue] = useState("");
+    const [terminationMode, setTerminationMode] = useState("");
+    const [terminationFeedback, setTerminationFeedback] = useState("");
     const [otpModes, setOtpModes] = useState<Record<"HCA" | "CLIENT" | "HCP_MODE_OF_LEAVE", OTPMode>>({ HCA: "WHATSAPP", CLIENT: "WHATSAPP", HCP_MODE_OF_LEAVE: "WHATSAPP" });
       const [otp, setOtp] = useState<Record<OTPRecipient, OTPState>>({
      
@@ -1432,6 +1441,18 @@ const UpdateTerminationInformation = async () => {
     return reject("Please enter the termination date and time.");
   }
 
+  if (!refundStatus) return reject("Please select the refund status.");
+  if (!bagCheckDone) return reject("Please confirm whether the bag check is completed.");
+  if (!availabilityAfterTermination) return reject("Please select the HCP's post-termination availability.");
+  if (totalMoneyPaid === "" || Number(totalMoneyPaid) < 0 || !Number.isFinite(Number(totalMoneyPaid))) {
+    return reject("Please enter a valid total amount paid.");
+  }
+  if (balanceDue === "" || !Number.isFinite(Number(balanceDue))) {
+    return reject("Please enter a valid balance due amount.");
+  }
+  if (!terminationMode) return reject("Please select in-person or on-call termination.");
+  if (!terminationFeedback) return reject("Please select the termination feedback.");
+
   if (clientConcern === "Yes" && !clientConcernNote.trim()) {
     return reject("Please enter the client concern details.");
   }
@@ -1528,6 +1549,33 @@ const UpdateTerminationInformation = async () => {
           otherReason,
           terminationDate,
           terminationTime,
+          clientConcern,
+          clientConcernNote,
+
+          // Additional fields for the Termination collection/table
+          
+          OTPValidations: {
+            CLIENT: {
+              value: otp.CLIENT.value,
+              verified: otp.CLIENT.verified,
+              VerifiedBy: otp.CLIENT.VerifiedBy,
+              VerifiedAt: otp.CLIENT.VerifiedAt,
+            },
+            HCA: {
+              value: otp.HCA.value,
+              verified: otp.HCA.verified,
+              VerifiedBy: otp.HCA.VerifiedBy,
+              VerifiedAt: otp.HCA.VerifiedAt,
+            },
+            RefundStatus: refundStatus,
+          BagCheckDone: bagCheckDone,
+          HCAAvailabilityAfterTermination: availabilityAfterTermination,
+          TotalMoneyPaid: Number(totalMoneyPaid),
+          BalanceDue: Number(balanceDue),
+          TerminationMode: terminationMode,
+          TerminationReason: selectedReason === "Other" ? otherReason.trim() : selectedReason,
+          Feedback: terminationFeedback,
+          },
         }
       );
 
@@ -1732,6 +1780,95 @@ const UpdateTerminationInformation = async () => {
                     <Field label="Termination Date" type="date" value={terminationDate} onChange={setTerminationDate} />
                     <Field label="Termination Time" type="time" value={terminationTime} onChange={setTerminationTime} />
                   </div>
+                </section>
+
+                {/* Required handover, settlement and feedback fields */}
+                <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
+                  <SectionTitle title="Termination Handover & Settlement" icon={<ShieldCheck size={17} />} />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <label className={labelClass}>Refund Status</label>
+                      <select className={inputClass} value={refundStatus} onChange={(e) => setRefundStatus(e.target.value)}>
+                        <option value="">Select refund status</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Not Applicable">Not Applicable</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClass}>Bag Check Done?</label>
+                      <select className={inputClass} value={bagCheckDone} onChange={(e) => setBagCheckDone(e.target.value as YesNo)}>
+                        <option value="">Select</option>
+                        <option value="Yes">Yes</option>
+                        <option value="No">No</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClass}>HCP Status After Termination</label>
+                      <select className={inputClass} value={availabilityAfterTermination} onChange={(e) => setAvailabilityAfterTermination(e.target.value)}>
+                        <option value="">Select availability</option>
+                        <option value="Going Home">Going Home</option>
+                        <option value="Going to Hostel">Going to Hostel</option>
+                        <option value="Available for Next Duty">Available for Next Duty</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClass}>Total Money Paid (₹)</label>
+                      <input className={inputClass} type="number" min="0" step="0.01" value={totalMoneyPaid} onChange={(e) => setTotalMoneyPaid(e.target.value)} placeholder="Enter total amount paid" />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Balance Due (₹)</label>
+                      <input className={inputClass} type="number" step="0.01" value={balanceDue} onChange={(e) => setBalanceDue(e.target.value)} placeholder="Enter balance due" />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Termination Type</label>
+                      <select className={inputClass} value={terminationMode} onChange={(e) => setTerminationMode(e.target.value)}>
+                        <option value="">Select termination type</option>
+                        <option value="In-person">In-person</option>
+                        <option value="On-call">On-call</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClass}>Feedback</label>
+                      <select className={inputClass} value={terminationFeedback} onChange={(e) => setTerminationFeedback(e.target.value)}>
+                        <option value="">Select feedback</option>
+                        <option value="Good">Good</option>
+                        <option value="Bad">Bad</option>
+                      </select>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Client concern details */}
+                <section className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <SectionTitle
+                    title="Client Concern"
+                    icon={<MessageCircle size={17} />}
+                  />
+                  <YesNoField
+                    label="Does the client have any concerns regarding this termination?"
+                    value={clientConcern}
+                    onChange={(value) => {
+                      setClientConcern(value);
+                      if (value !== "Yes") setClientConcernNote("");
+                    }}
+                  />
+                  {clientConcern === "Yes" && (
+                    <div>
+                      <label className={labelClass}>
+                        Client Concern Details
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={clientConcernNote}
+                        onChange={(event) =>
+                          setClientConcernNote(event.target.value)
+                        }
+                        placeholder="Enter the client's concern details"
+                        className={`${inputClass} resize-y`}
+                      />
+                    </div>
+                  )}
                 </section>
 
                 <div className="w-full mt-2">

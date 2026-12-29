@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Search, Eye, Download, CheckCircle, Clock, Slice, Pencil, SquarePen, EllipsisVertical, LogOut, Loader, List, PencilOff, Info, PrinterCheck, ListFilterPlus, ChevronDown, RotateCcw } from "lucide-react";
+import { Search, Eye, Download, CheckCircle, Clock, Slice, Pencil, SquarePen, EllipsisVertical, LogOut, Loader, List, PencilOff, Info, PrinterCheck, ListFilterPlus, ChevronDown, RotateCcw, CheckCircle2 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { saveAs } from "file-saver";
 import { GetInvoiceInfo, GetInvoiceInfoforAdvanceFilterInvoicePage, GetInvoiceInfoforInvoicePage, GetRegidterdUsers, GetSentInvoiceData, GetSentInvoiceDataforDownloadpdf, UpdateStatusPayment } from "@/Lib/user.action";
@@ -79,7 +79,8 @@ const refreshInvoices = async (showLoader = true) => {
       yearFilter
     );
 
-  console.log("Fetched Invoices:", data);
+  console.log("Fetched Invoices:", data.filter((each:any)=>each.
+contact=="9000605497"));
 
     setFetchedInfo(data);
   } catch (err) {
@@ -438,7 +439,7 @@ const HandleRecordRefundPayment = async (data: any) => {
       ClienId:each.ClienId,
       HCAId:each.HCAId||each.HCA_Id,
       ClientName: each.ClientName,
-    
+    RefundProcessingStatus:each.RefundProcessingStatus||"",
       Adress: each.Adress,
       name: each.Patient||each.patientName,
       contact: each.contact||each.contact,
@@ -1798,7 +1799,7 @@ RefundAmount
                   onClick={async () => {
                     setOpenTransactions(true);
                     setinvoiceTransactionData(inv);
-alert(inv.ClienId)
+
                     const GetData = await axios.post("api/InvoicePendingAmount", {
                       ClienId: inv.ClienId
                     })
@@ -2136,12 +2137,17 @@ alert(inv.ClienId)
                       }
                     `}
                   >
-
-                    <span>
+{inv.RefundProcessingStatus!== "Completed"&&<span>
                       {!inv.PaymentStatus ? "Received" : "Due"}
-                    </span>
+                    </span>}
+                    
 
-                  
+                  {inv.RefundProcessingStatus=== "Completed" ?
+               
+                     <span className="ml-1 inline-flex items-center gap-1.5 text-center rounded-full  bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 ">
+  
+  Refund Completed
+</span>:
 
                       <button
                         className="
@@ -2159,7 +2165,7 @@ alert(inv.ClienId)
                         }}
                       >
                         {inv.PaymentStatus ? "Refund" : "Record Payment"}
-                      </button>
+                      </button>}
 
                  
 

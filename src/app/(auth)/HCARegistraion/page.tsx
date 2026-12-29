@@ -15,6 +15,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { LoadingData } from '@/Components/Loading/page';
 import { EyeOff, Eye, CheckCircle, XCircle, LogOut } from 'lucide-react';
 import { getDaysInMonth } from '@/Lib/Actions';
+import HCAEnrollmentForm from '@/Components/HCAEnrollmentForm/page';
 
 
 const DEFAULT_PROFILE_PIC = '/Icons/DefaultProfileIcon.png';
@@ -319,6 +320,7 @@ const isValidIndianMobile = (value: string) => /^[6-9]\d{9}$/.test(value);
   ReferenceCertificate: '',
   HealthCertificate: '',
   Other: '',
+  SignedEnrollmentForm: '',
 });
 const [verificationCode, setVerificationCode] = useState("");
 const [otpVerified, setOtpVerified] = useState(false);
@@ -427,7 +429,19 @@ const [otpVerified, setOtpVerified] = useState(false);
   const [whatsappVerificationStatus, setWhatsappVerificationStatus] = useState<WhatsAppVerificationStatus>("idle");
   const [verificationReferenceCode, setVerificationReferenceCode] = useState("");
   const [whatsappVerificationMessage, setWhatsappVerificationMessage] = useState("");
-console.log("CurrentUserType:", form?.sourceOfReferral);
+  const [isEnrollmentReady, setIsEnrollmentReady] = useState(false);
+
+const handleEnrollmentReadyChange = useCallback((ready: boolean) => {
+  setIsEnrollmentReady(ready);
+}, []);
+
+const handleSignedEnrollmentUploaded = useCallback((url: string) => {
+  setDocs((prev) => ({
+    ...prev,
+    SignedEnrollmentForm: url,
+  }));
+}, []);
+
   const initiateWhatsAppVerification = async () => {
     if (!isValidIndianMobile(form.mobileNumber)) {
       setWhatsappVerificationStatus("error");
@@ -817,6 +831,12 @@ const HEIGHT_OPTIONS = Array.from(
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+      if (!isEnrollmentReady || !Docs.SignedEnrollmentForm) {
+  showWarningPopup(
+    'Please print the latest enrollment form and upload the signed copy.'
+  );
+  return;
+}
       if (!otpVerified) {
         showWarningPopup("Please verify HCP mobile number with the OTP before registering.");
         return;
@@ -5035,17 +5055,27 @@ form.HusbendContact!=="Not Available"&&
                   {UpdatedStatusMessage}
                 </div>
               )}
-          <button
-            type="submit"
-            disabled={!UpdateingStatus}
-            className={`px-10 py-3 rounded-full text-white font-semibold shadow-lg transition-all duration-300
-                ${UpdateingStatus ? 'bg-[#50c896] hover:bg-teal-700 focus:ring-4 focus:ring-indigo-300' : 'bg-gray-400 cursor-not-allowed'}
-              `}
-          >
-            {UpdateingStatus ? 'Register Profile' : 'Registering...'}
-          </button>
+              <HCAEnrollmentForm
+  form={form}
+  profilePic={Docs.ProfilePic}
+  onSignedFormUploaded={handleSignedEnrollmentUploaded}
+  onReadyChange={handleEnrollmentReadyChange}
+/>
+        
         </div>
-
+<div className="w-full flex flex-col items-center justify-center mt-8 mb-8">
+  <button
+    type="submit"
+    disabled={!UpdateingStatus || !isEnrollmentReady || PictureUploading}
+    className={`min-w-[220px] px-10 py-3 rounded-full text-white font-semibold shadow-lg transition-all duration-300 ${
+      UpdateingStatus && isEnrollmentReady && !PictureUploading
+        ? 'bg-[#50c896] hover:bg-teal-700 cursor-pointer'
+        : 'bg-gray-400 cursor-not-allowed'
+    }`}
+  >
+    {UpdateingStatus ? 'Register Profile' : 'Registering...'}
+  </button>
+</div>
       </form>
 
     </div>

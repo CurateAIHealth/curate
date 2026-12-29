@@ -151,6 +151,60 @@ function Verification({ verified }: { verified?: boolean }) {
     </span>
   );
 }
+const REPLACEMENT_CACHE_TTL = 60 * 1000;
+
+const getReplacementCacheKey = (filters: {
+  serviceState: string;
+  query: string;
+  statusFilter: string;
+  monthFilter: string;
+  yearFilter: string;
+}) =>
+  `replacement-table:${JSON.stringify([
+    filters.serviceState,
+    filters.query.trim(),
+    filters.statusFilter,
+    filters.monthFilter,
+    filters.yearFilter,
+  ])}`;
+
+const readReplacementCache = (key: string) => {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const cached = window.localStorage.getItem(key);
+    if (!cached) return null;
+
+    const parsed = JSON.parse(cached) as {
+      data: ReplacementRecord[];
+      timestamp: number;
+    };
+
+    return {
+      data: parsed.data,
+      isFresh: Date.now() - parsed.timestamp < REPLACEMENT_CACHE_TTL,
+    };
+  } catch {
+    return null;
+  }
+};
+
+const writeReplacementCache = (
+  key: string,
+  data: ReplacementRecord[]
+) => {
+  if (typeof window === "undefined") return;
+
+  try {
+    window.localStorage.setItem(
+      key,
+      JSON.stringify({ data, timestamp: Date.now() })
+    );
+  } catch {
+    // Storage can be unavailable or full; the network data still works.
+  }
+};
+
 interface ReplacementTableProps {
   serviceState: string;
   query: string;
@@ -170,50 +224,54 @@ export default function ReplacementTable({
   const [records, setRecords] = useState<ReplacementRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  
+  const [refreshKey, setRefreshKey] = useState(0);
   const [lastUpdated, setLastUpdated] = useState("");
 
 
 useEffect(() => {
   let active = true;
   let timer: ReturnType<typeof setTimeout>;
-
   let controller: AbortController | null = null;
+
+  const filters = {
+    serviceState,
+    query,
+    statusFilter,
+    monthFilter,
+    yearFilter,
+  };
+  const cacheKey = getReplacementCacheKey(filters);
 
   const loadData = async () => {
     controller = new AbortController();
 
     try {
-      const data = await fetchReplacementRecords(
-        {
-          serviceState,
-          query,
-          statusFilter,
-          monthFilter,
-          yearFilter,
-        },
-        controller.signal
-      );
+      const data = await fetchReplacementRecords(filters, controller.signal);
 
       if (!active) return;
 
       setRecords(data);
-    
-onCountChange(data.length);
+      writeReplacementCache(cacheKey, data);
+      onCountChange(data.length);
       setError("");
-
-      setLastUpdated(
-        new Date().toLocaleTimeString("en-IN")
-      );
+      setLastUpdated(new Date().toLocaleTimeString("en-IN"));
 
     } catch (err) {
       if (!active || controller.signal.aborted) return;
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong"
-      );
+      const cached = readReplacementCache(cacheKey);
+      if (cached?.data) {
+        setRecords(cached.data);
+        onCountChange(cached.data.length);
+        setError("");
+        setLastUpdated("Cached data");
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Something went wrong"
+        );
+      }
 
     } finally {
       if (active) {
@@ -223,7 +281,15 @@ onCountChange(data.length);
     }
   };
 
-  setLoading(true);
+  const cached = readReplacementCache(cacheKey);
+  if (cached?.data) {
+    setRecords(cached.data);
+    onCountChange(cached.data.length);
+    setLoading(!cached.isFresh);
+  } else {
+    setLoading(true);
+  }
+
   loadData();
 
   return () => {
@@ -238,7 +304,15 @@ onCountChange(data.length);
   statusFilter,
   monthFilter,
   yearFilter,
+  refreshKey,
+  onCountChange,
 ]);
+
+const refreshFreshData = () => {
+  setLoading(true);
+  setError("");
+  setRefreshKey((key) => key + 1);
+};
 
 
   const filteredRecords = records;
@@ -257,10 +331,23 @@ onCountChange(data.length);
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-slate-500">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
-          Auto refresh: 15 seconds
-          <RefreshCw size={14} />
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            Auto refresh: 15 seconds
+          </div>
+          <button
+            type="button"
+            onClick={refreshFreshData}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-lg border border-teal-600 bg-teal-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw
+              size={14}
+              className={loading ? "animate-spin" : ""}
+            />
+          Refresh
+          </button>
         </div>
       </div>
 
