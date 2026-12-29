@@ -4232,7 +4232,7 @@ Margin: ₹${Number(totalMargin || 0).toLocaleString("en-IN")}`
                           {c.StartDate}
                         </td>
                         <td className="px-2 py-3 font-semibold text-[11px] text-gray-900 break-words">
-                          {c.EndDate}{c.HCA_Id}
+                          {c.EndDate}
                         </td>
                         <td className="px-3 py-3 text-gray-700 text-xs">
                           {GetMonthlyCharges(c.Client_Id) === "Not Provided" ?

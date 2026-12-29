@@ -454,30 +454,33 @@ const updateInvoiceEditedInformation = async () => {
     </div>
   );
 }
-  const handleOTPValidation = async ({
+
+const handleOTPValidation = async ({
   clientOTP,
   clientSource,
   hcaOTP,
   hcaSource,
+  clientManual,
+  hcaManual,
+  Mode,
+  Collection,
+  Check,
 }: {
   clientOTP: string;
   clientSource: OTPSource;
   hcaOTP: string;
   hcaSource: OTPSource;
+  clientManual: boolean;
+  hcaManual: boolean;
+  Mode: "In Person" | "On Call";
+  Collection: number;
+  Check: "Yes" | "No";
 }) => {
   // Prevent duplicate submissions
-  if (isOTPSubmitting) {
-    return;
-  }
+  if (isOTPSubmitting) return;
 
   try {
     setIsOTPSubmitting(true);
-
-    /*
-     * ============================================================
-     * BASIC VALIDATION
-     * ============================================================
-     */
 
     const normalizedClientOTP = String(clientOTP ?? "").trim();
     const normalizedHCAOTP = String(hcaOTP ?? "").trim();
@@ -489,25 +492,20 @@ const updateInvoiceEditedInformation = async () => {
     ];
 
     if (!validSources.includes(clientSource)) {
- alert("Invalid client verification method.");
- return;
+      alert("Invalid client verification method.");
+      return;
     }
 
     if (!validSources.includes(hcaSource)) {
-     alert("Invalid HCA verification method.");
-     return;
+      alert("Invalid HCA verification method.");
+      return;
     }
 
-    /*
-     * OTP should normally be 6 numeric digits.
-     * Do not accept arbitrary strings.
-     */
     const OTP_REGEX = /^\d{6}$/;
 
     if (!OTP_REGEX.test(normalizedClientOTP)) {
       alert("Please enter a valid 6-digit Client OTP.");
       return;
-
     }
 
     if (!OTP_REGEX.test(normalizedHCAOTP)) {
@@ -515,18 +513,26 @@ const updateInvoiceEditedInformation = async () => {
       return;
     }
 
-    /*
-     * ============================================================
-     * REQUIRED USER / PLACEMENT INFORMATION
-     * ============================================================
-     */
+    // Validate placement information
+    if (!["In Person", "On Call"].includes(Mode)) {
+      alert("Invalid placement mode.");
+      return;
+    }
+
+    if (!Number.isFinite(Number(Collection)) || Number(Collection) < 0) {
+      alert("Invalid collection amount.");
+      return;
+    }
+
+    if (!["Yes", "No"].includes(Check)) {
+      alert("Please provide the quality and safety check.");
+      return;
+    }
 
     const clientId =
-      DeploaymentInformation?.Client_Id ||
-      formData?.userId;
+      DeploaymentInformation?.Client_Id || formData?.userId;
 
-    const hcaId =
-      DeploaymentInformation?.HCA_Id;
+    const hcaId = DeploaymentInformation?.HCA_Id;
 
     const validatorEmail =
       typeof loggedInEmail === "string"
@@ -534,12 +540,12 @@ const updateInvoiceEditedInformation = async () => {
         : "";
 
     if (!clientId) {
-      alert("Client information is missing. Please refresh the page and try again.");
+      alert("Client information is missing. Please refresh the page.");
       return;
     }
 
     if (!hcaId) {
-      alert("HCA information is missing. Please refresh the page and try again.");
+      alert("HCA information is missing. Please refresh the page.");
       return;
     }
 
@@ -548,16 +554,26 @@ const updateInvoiceEditedInformation = async () => {
       return;
     }
 
-
+    // Final validation information
     const validationInformation = {
       ClientSource: clientSource,
       HCASource: hcaSource,
+
       ValidateBy: validatorEmail,
+
       ClientOTP: normalizedClientOTP,
       HCPOTP: normalizedHCAOTP,
 
       ClientOTPVerified: true,
       HCAOTPVerified: true,
+
+      ClientManual: clientManual,
+      HCAManual: hcaManual,
+
+      // New fields
+      Mode,
+      Collection: Number(Collection),
+      Check,
 
       VerifiedAt: new Date().toISOString(),
 
@@ -567,38 +583,23 @@ const updateInvoiceEditedInformation = async () => {
 
     SetValidateDetails(validationInformation);
 
-    /*
-     * Close popup only after successful verification.
-     */
     setShowOTPValidation(false);
-setShowPlacementSuccess(true)
-    /*
-     * Continue with placement validation.
-     */
+    setShowPlacementSuccess(true);
     setPlacementValidate(true);
 
   } catch (error: unknown) {
-    console.error("OTP verification failed");
+    console.error("OTP verification failed:", error);
 
-
-    let message =
-      "OTP verification failed. Please check the OTPs and try again.";
-
-
-    /*
-     * Keep popup open so the user can retry.
-     */
     setShowOTPValidation(true);
-
-    /*
-     * Use your existing status state instead of alert().
-     */
-    setStatusMessage(message);
+    setStatusMessage(
+      "OTP verification failed. Please check the OTPs and try again."
+    );
 
   } finally {
     setIsOTPSubmitting(false);
   }
 };
+
 
   const PrepareOTPValidation = async (
   type: OTPType,

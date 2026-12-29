@@ -49,13 +49,17 @@ interface OTPValidationPopupProps {
    */
   onSubmit: (data: {
     clientOTP: string;
-    clientSource: OTPSource;
+  clientSource: OTPSource;
 
-    hcaOTP: string;
-    hcaSource: OTPSource;
+  hcaOTP: string;
+  hcaSource: OTPSource;
 
-    clientManual: boolean;
-    hcaManual: boolean;
+  clientManual: boolean;
+  hcaManual: boolean;
+
+  Mode: "In Person" | "On Call";
+  Collection: number;
+  Check: "Yes" | "No";
   }) => Promise<void> | void;
 
   isSubmitting?: boolean;
@@ -119,7 +123,15 @@ const     [HCAdata,setHCAdata]=useState({
 
   const [clientOTPSent, setClientOTPSent] =
     useState(false);
+const [placementMode, setPlacementMode] = useState<
+  "In Person" | "On Call" | ""
+>("");
 
+const [collectionAmount, setCollectionAmount] = useState("");
+
+const [qualityCheck, setQualityCheck] = useState<
+  "Yes" | "No" | ""
+>("");
   const [clientManual, setClientManual] =
     useState(false);
 
@@ -1246,7 +1258,20 @@ const subject =
 
   const handleValidate = async () => {
     setError("");
+if (!placementMode) {
+  setError("Please select Mode of Placement.");
+  return;
+}
 
+if (collectionAmount === "" || Number(collectionAmount) < 0) {
+  setError("Please enter a valid Collection Amount.");
+  return;
+}
+
+if (!qualityCheck) {
+  setError("Please select Quality and Safety Check.");
+  return;
+}
     /*
      * Client OTP must be sent/generated
      */
@@ -1292,16 +1317,20 @@ const subject =
     }
 
     try {
-      await onSubmit({
-        clientOTP,
-        clientSource,
+    await onSubmit({
+  clientOTP,
+  clientSource,
 
-        hcaOTP,
-        hcaSource,
+  hcaOTP,
+  hcaSource,
 
-        clientManual,
-        hcaManual,
-      });
+  clientManual,
+  hcaManual,
+
+  Mode: placementMode,
+  Collection: Number(collectionAmount),
+  Check: qualityCheck,
+});
 
     } catch (error) {
       console.error(
@@ -2102,7 +2131,81 @@ return (
 
             
 
-             
+             {/* ================================================== */}
+{/* PLACEMENT VALIDATION DETAILS */}
+{/* ================================================== */}
+
+<div className="rounded-xl border border-teal-100 bg-teal-50/40 p-4 space-y-4">
+
+  <h3 className="text-sm font-bold text-gray-900">
+    Placement Validation Details
+  </h3>
+
+  {/* Mode */}
+  <div>
+    <label className="mb-2 block text-xs font-semibold text-gray-600">
+      Mode of Placement
+    </label>
+
+    <select
+      value={placementMode}
+      onChange={(e) =>
+        setPlacementMode(e.target.value as "In Person" | "On Call" | "")
+      }
+      disabled={isSubmitting}
+      className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-500"
+    >
+      <option value="">Select Mode</option>
+      <option value="In Person">In Person</option>
+      <option value="On Call">On Call</option>
+    </select>
+  </div>
+
+  {/* Collection Amount */}
+  <div>
+    <label className="mb-2 block text-xs font-semibold text-gray-600">
+      Collection Amount
+    </label>
+
+    <input
+      type="number"
+      min="0"
+      value={collectionAmount}
+      onChange={(e) => setCollectionAmount(e.target.value)}
+      placeholder="Enter collection amount"
+      disabled={isSubmitting}
+      className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-500"
+    />
+  </div>
+
+  {/* Quality & Safety Check */}
+  <div>
+    <label className="mb-2 block text-xs font-semibold text-gray-600">
+      Quality Check and Safety Check
+    </label>
+
+    <div className="flex gap-2">
+      {(["Yes", "No"] as const).map((value) => (
+        <button
+          key={value}
+          type="button"
+          disabled={isSubmitting}
+          onClick={() => setQualityCheck(value)}
+          className={`flex-1 rounded-lg border px-4 py-2.5 text-sm font-semibold transition ${
+            qualityCheck === value
+              ? value === "Yes"
+                ? "border-green-500 bg-green-50 text-green-700"
+                : "border-red-500 bg-red-50 text-red-700"
+              : "border-gray-200 bg-white text-gray-600"
+          }`}
+        >
+          {value}
+        </button>
+      ))}
+    </div>
+  </div>
+
+</div>
 
             {/* ================================================= */}
             {/* GENERATED HCA OTP */}
