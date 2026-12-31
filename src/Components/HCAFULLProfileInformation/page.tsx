@@ -338,11 +338,16 @@ if(UpdateSalary.success){
   []
 );
 
-  const Revert = () => {
-     dispatch(Update_Main_Filter_Status("HCP List")); 
-        dispatch(UpdateUserType("healthcare-assistant"));
-        Router.push("/AdminPage")
-    }
+const Revert = () => {
+  dispatch(Update_Main_Filter_Status("HCP List"));
+  dispatch(UpdateUserType("healthcare-assistant"));
+
+  if (window.history.length > 1) {
+    Router.back();
+  } else {
+    Router.push("/AdminPage");
+  }
+};
 const updateWithNewData = async () => {
   setSubmitstatusMessage("Please wait, updating profile...");
 

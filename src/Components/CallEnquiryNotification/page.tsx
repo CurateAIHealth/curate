@@ -1,140 +1,311 @@
-import { Minimize2 } from "lucide-react";
-import { useState } from "react";
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { Minimize2, Users, Loader2, RefreshCw } from "lucide-react";
+import axios from "axios";
+
+type Staff = {
+  employeeId: string;
+  name: string;
+  email: string;
+  department?: string;
+  designation?: string;
+};
 
 type StaffNotificationModalProps = {
   open: boolean;
   message?: string;
   subMessage?: string;
   onClose: () => void;
-    onSend: (emails: string[]) => void;
+  onSend: (emails: string[]) => void;
   buttonText?: string;
-
 };
-
-const employEmails = [
-  // { Name: "Office Email", Email: "info@curatehealth.in" },
-  { Name: "Srinivas", Email: "srinivasnew0803@gmail.com" },
-  { Name: "Srivani", Email: "srivanikasham@curatehealth.in" },
-  { Name: "Sravanthi", Email: "sravanthicurate@gmail.com" },
-  { Name: "Gouri", Email: "gouricurate@gmail.com" },
-  { Name: "Kiran", Email: "kirancuratehealth@gmail.com" },
-  { Name: "Pandu", Email: "panducurate@gmail.com" },
-];
-
 
 const StaffNotificationModal = ({
   open,
-  
-  subMessage ,
+  subMessage,
   onClose,
   onSend,
-
   buttonText = "Send Notification",
 }: StaffNotificationModalProps) => {
+
+  const [staffList, setStaffList] = useState<Staff[]>([]);
+  const [selectedEmployEmails, setSelectedEmployEmails] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  // Fetch active staff whenever modal opens
+  useEffect(() => {
+    if (!open) return;
+
+    let mounted = true;
+
+    const fetchActiveStaff = async () => {
+      try {
+        setLoading(true);
+        setError("");
+        setStaffList([]);
+        setSelectedEmployEmails([]);
+
+        const { data } = await axios.get(
+          "/api/staff/GetActiveStaff",
+          {
+            timeout: 15000,
+            headers: {
+              "Cache-Control": "no-cache",
+            },
+          }
+        );
+
+        if (!data?.success || !Array.isArray(data.data)) {
+          throw new Error(
+            data?.message || "Unable to fetch staff information."
+          );
+        }
+
+        if (mounted) {
+          setStaffList(data.data);
+        }
+
+      } catch (err: any) {
+        console.error("Fetch Active Staff Error:", err);
+
+        if (mounted) {
+          setError(
+            err.response?.data?.message ||
+            err.message ||
+            "Unable to load active staff."
+          );
+        }
+
+      } finally {
+        if (mounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchActiveStaff();
+
+    return () => {
+      mounted = false;
+    };
+
+  }, [open]);
+
   if (!open) return null;
-const [selectedEmployEmails, setSelectedEmployEmails] = useState<string[]>([]);
 
+  const allEmails = staffList.map((staff) => staff.email);
 
-const handleSelectEmploy = (email: string) => {
-  if (selectedEmployEmails.includes(email)) {
-    setSelectedEmployEmails(prev => prev.filter(e => e !== email));
-  } else {
+  const handleSelectEmploy = (email: string) => {
+    setSelectedEmployEmails((prev) =>
+      prev.includes(email)
+        ? prev.filter((item) => item !== email)
+        : [...prev, email]
+    );
+  };
 
-    setSelectedEmployEmails(prev => [...prev, email]);
-  }
-};
+  const handleSelectAll = () => {
+    if (selectedEmployEmails.length === allEmails.length) {
+      setSelectedEmployEmails([]);
+    } else {
+      setSelectedEmployEmails(allEmails);
+    }
+  };
 
-const allEmails = employEmails.map(emp => emp.Email);
-
-const handleSelectAll = () => {
-  if (selectedEmployEmails.length === allEmails.length) {
-
-    setSelectedEmployEmails([]);
-  } else {
-   
-    setSelectedEmployEmails(allEmails);
-  }
-};
+  const isAllSelected =
+    allEmails.length > 0 &&
+    selectedEmployEmails.length === allEmails.length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
-      <div className="max-w-sm w-full bg-teal-800 text-white px-5 py-4 rounded-xl shadow-xl text-sm animate-scale-in">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-3">
 
-       
-        <div className="flex items-center justify-end mb-3">
+      <div className="w-full max-w-md overflow-hidden rounded-2xl bg-teal-800 px-5 py-5 text-white shadow-2xl">
+
+        {/* Header */}
+        <div className="flex items-center justify-between">
+
+          <div className="flex items-center gap-2">
+            <Users size={20} className="text-emerald-300" />
+
+            <span className="text-sm font-semibold">
+              Active Staff Members
+            </span>
+          </div>
+
           <Minimize2
-            size={25}
-            className="cursor-pointer hover:bg-gray-600 p-1 rounded-full"
+            size={24}
+            className="cursor-pointer rounded-full p-1 hover:bg-gray-600"
             onClick={onClose}
           />
+
         </div>
 
-        <div className="flex flex-col items-center justify-center gap-3">
-     <div className="flex flex-col items-center justify-center mb-4">
+        {/* Title */}
+        <div className="mb-4 mt-5 flex flex-col items-center">
 
-  <div className="flex items-center justify-center w-14 h-14 rounded-full 
-  bg-yellow-400/20 border border-yellow-300/40 shadow-md mb-2">
-    <span className="text-xl animate-pulse">🔔</span>
-  </div>
+          <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-full border border-yellow-300/40 bg-yellow-400/20">
+            <span className="animate-pulse text-2xl">🔔</span>
+          </div>
 
-  <div className="text-center space-y-1">
-    <p className="text-[20px] font-bold text-yellow-400 tracking-wide">
-      Notify Your Team
-    </p>
+          <h2 className="text-xl font-bold tracking-wide text-yellow-400">
+            Notify Your Team
+          </h2>
 
-    <p className="text-[11px] text-white/80 leading-tight">
-      Select one or more staff members to send the alert instantly
-    </p>
-  </div>
+          <p className="mt-1 text-center text-xs text-white/80">
+            Select active staff members to send the enquiry notification.
+          </p>
 
-</div>
-
-
-     <div className="flex flex-wrap space-y-2 max-h-52 overflow-y-auto">
-     <label className="relative w-full flex items-center gap-3 px-4 py-3 mb-3 rounded-lg cursor-pointer
-bg-teal-700/30 hover:bg-teal-700/50 border border-teal-400/20 transition-all">
-
-  <span className="absolute left-0 top-0 h-full w-1 bg-emerald-400 rounded-l-lg"></span>
-
-  <input
-    type="radio"
-    checked={selectedEmployEmails.length === employEmails.length}
-    onChange={handleSelectAll}
-    className="ml-2 w-4 h-4 accent-emerald-400"
-  />
-
-  <span className="text-sm font-semibold text-emerald-200">
-    Select Entire Team
-  </span>
-</label>
-
-
-  {employEmails.map((emp, index) => (
-    <label
-      key={index}
-      className="flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer "
-    >
-      <input
-        type="radio"
-        checked={selectedEmployEmails.includes(emp.Email)}
-        onChange={() => handleSelectEmploy(emp.Email)}
-        className="w-4 h-4 accent-indigo-600"
-      />
-      <span className="text-sm">{emp.Name}</span>
-    </label>
-  ))}
-</div>
-          {subMessage && <p className="text-xs opacity-80">{subMessage}</p>}
-
-          <button
-              onClick={() => onSend(selectedEmployEmails)}
-            className="mt-3 w-full bg-white text-[#15803d] text-xs font-semibold py-2.5 rounded-lg hover:bg-[#dcfce7] transition"
-          >
-            {buttonText}
-          </button>
         </div>
+
+        {/* Staff List */}
+        <div className="max-h-64 overflow-y-auto rounded-xl border border-teal-500/30 bg-teal-900/30 p-2">
+
+          {loading ? (
+
+            <div className="flex flex-col items-center justify-center gap-3 py-10">
+
+              <Loader2 className="h-8 w-8 animate-spin text-emerald-300" />
+
+              <p className="text-xs text-white/80">
+                Loading active staff members...
+              </p>
+
+            </div>
+
+          ) : error ? (
+
+            <div className="flex flex-col items-center gap-3 py-8">
+
+              <p className="text-center text-xs text-red-200">
+                {error}
+              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  // Reopen the modal to trigger a fresh request
+                  onClose();
+                }}
+                className="flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-teal-800"
+              >
+                <RefreshCw size={14} />
+                Close and Retry
+              </button>
+
+            </div>
+
+          ) : staffList.length === 0 ? (
+
+            <p className="py-8 text-center text-sm text-white/70">
+              No active staff members found.
+            </p>
+
+          ) : (
+
+            <>
+
+              {/* Select All */}
+              <label className="mb-2 flex cursor-pointer items-center gap-3 rounded-lg border border-emerald-400/30 bg-teal-700/50 px-3 py-3">
+
+                <input
+                  type="checkbox"
+                  checked={isAllSelected}
+                  onChange={handleSelectAll}
+                  className="h-4 w-4 accent-emerald-400"
+                />
+
+                <span className="text-sm font-semibold text-emerald-200">
+                  Select Entire Team ({staffList.length})
+                </span>
+
+              </label>
+
+              {/* Individual Staff */}
+              <div className="space-y-1">
+
+                {staffList.map((staff) => (
+
+                  <label
+                    key={staff.employeeId}
+                    className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-3 transition hover:bg-teal-700/60"
+                  >
+
+                    <input
+                      type="checkbox"
+                      checked={selectedEmployEmails.includes(staff.email)}
+                      onChange={() => handleSelectEmploy(staff.email)}
+                      className="h-4 w-4 accent-emerald-400"
+                    />
+
+                    <div className="min-w-0 flex-1">
+
+                      <p className="text-sm font-semibold">
+                        {staff.name}
+                      </p>
+
+                      <p className="truncate text-[10px] text-white/60">
+                        {staff.email}
+                      </p>
+
+                      {staff.designation && (
+                        <p className="text-[10px] text-emerald-200/70">
+                          {staff.designation}
+                        </p>
+                      )}
+
+                    </div>
+
+                    {selectedEmployEmails.includes(staff.email) && (
+                      <span className="text-emerald-300">✓</span>
+                    )}
+
+                  </label>
+
+                ))}
+
+              </div>
+
+            </>
+
+          )}
+
+        </div>
+
+        {/* Selected Count */}
+        {!loading && !error && staffList.length > 0 && (
+          <p className="mt-3 text-center text-xs text-emerald-200">
+            {selectedEmployEmails.length} of {staffList.length} staff selected
+          </p>
+        )}
+
+        {/* Status */}
+        {subMessage && (
+          <p className="mt-3 text-center text-xs text-white/90">
+            {subMessage}
+          </p>
+        )}
+
+        {/* Send Button */}
+        <button
+          type="button"
+          disabled={
+            loading ||
+            !!error ||
+            staffList.length === 0 ||
+            selectedEmployEmails.length === 0
+          }
+          onClick={() => onSend(selectedEmployEmails)}
+          className="mt-4 w-full rounded-lg bg-white py-3 text-sm font-semibold text-teal-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {buttonText}
+          {selectedEmployEmails.length > 0 &&
+            ` (${selectedEmployEmails.length})`}
+        </button>
 
       </div>
+
     </div>
   );
 };

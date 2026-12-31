@@ -1,5 +1,4 @@
 
-
 import clientPromise from "@/Lib/db";
 import type { NextApiRequest, NextApiResponse } from "next";
 
@@ -63,7 +62,12 @@ export default async function handler(
 
     const deploymentCollection = db.collection("Deployment");
 
-    const filter: Record<string, any> = {};
+    const filter: Record<string, any> = {
+      ValidationData: {
+        $exists: true,
+        $nin: [null, {}],
+      },
+    };
 
     // State filter
     if (state !== "All States") {
@@ -111,35 +115,82 @@ export default async function handler(
     }
 
     const records = await deploymentCollection
-      .find(filter, {
-        projection: {
-          ClientId: 1,
-          HCAId: 1,
-          ClientName: 1,
-          patientName: 1,
-          patientPhone: 1,
-          ClientContact: 1,
-          HCAName: 1,
-          HCAContact: 1,
-
-          StartDate: 1,
-          EndDate: 1,
-          Month: 1,
-          Status: 1,
-          ServiceState: 1,
-
-          ValidationData: 1,
-          PDRStatus: 1,
-          Type: 1,
-
-          UpdatedAt: 1,
-          UpdatedBy: 1,
+      .aggregate([
+        {
+          $match: filter,
         },
-      })
-      .sort({
-        UpdatedAt: -1,
-      })
-      .limit(1000)
+
+        // Lookup Registration using ClientId
+        {
+          $lookup: {
+            from: "Registration",
+            let: {
+              deploymentClientId: "$ClientId",
+            },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [
+                      {
+                        $eq: ["$userId", "$$deploymentClientId"],
+                      },
+                      {
+                        $eq: ["$userType", "patient"],
+                      },
+                    ],
+                  },
+                },
+              },
+              {
+                $project: {
+                  _id: 0,
+                  Team: 1,
+                },
+              },
+              {
+                $limit: 1,
+              },
+            ],
+            as: "RegistrationInfo",
+          },
+        },
+
+        // Add Team to deployment response
+        {
+          $addFields: {
+            Team: {
+              $convert: {
+                input: {
+                  $arrayElemAt: [
+                    "$RegistrationInfo.Team",
+                    0,
+                  ],
+                },
+                to: "double",
+                onError: null,
+                onNull: null,
+              },
+            },
+          },
+        },
+
+        {
+          $project: {
+            RegistrationInfo: 0,
+          },
+        },
+
+        {
+          $sort: {
+            UpdatedAt: -1,
+          },
+        },
+
+        {
+          $limit: 1000,
+        },
+      ])
       .toArray();
 
     const safeRecords = records.map((record) => ({

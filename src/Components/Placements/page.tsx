@@ -467,7 +467,7 @@ setShowClientAgreementPreview("Loading")
       ClientAgreementBack: data?.ClientAgreementBack || "",
       ClientAgreementFullPdf: data?.ClientAgreementFullPdf || "",
     };
-
+console.log("Agrrement Doc----",response)
     setClientAgreements(agreements);
 
     const hasAgreement = Object.values(agreements).some(
@@ -4260,7 +4260,7 @@ Margin: ₹${Number(totalMargin || 0).toLocaleString("en-IN")}`
 
                         <td className="px-3 py-3 text-xs">
                           {(() => {
-                            const HCPAmount = Math.round(Number(GetHCPPayment(c.HCA_Id)) / getDaysInMonthForMonthName(SearchMonthName, SearchYear))
+                            const HCPAmount = Math.round(Number(GetHCPPayment(c.HCA_Id)) / 30)
                             const { marginPercentage, marginAmount } = calculateMargin(
                               c.ServiceCharge,
                               HCPAmount

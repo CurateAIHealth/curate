@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 interface FreezeRecord {
+  Team: any;
   _id: string;
   ClientName?: string;
   patientName?: string;
@@ -91,6 +92,26 @@ const display = (value: unknown) =>
     ? "—"
     : String(value);
 
+const getTeamNumber = (team: unknown): "1" | "2" | "3" | null => {
+  const values = Array.isArray(team)
+    ? team
+    : typeof team === "object" && team !== null
+      ? Object.values(team)
+      : [team];
+
+  for (const value of values) {
+    if (value === null || value === undefined) continue;
+
+    const text = String(value).trim();
+
+    if (/^team\s*[-:]?\s*1$/i.test(text) || /^1$/.test(text)) return "1";
+    if (/^team\s*[-:]?\s*2$/i.test(text) || /^2$/.test(text)) return "2";
+    if (/^team\s*[-:]?\s*3$/i.test(text) || /^3$/.test(text)) return "3";
+  }
+
+  return null;
+};
+
 const formatDateTime = (value?: string | Date) => {
   if (!value) return "—";
 
@@ -146,7 +167,6 @@ const fetchFreezeRecords = async (
 
   const result = await response.json();
 
-  console.log("Fetched Freeze records:", result);
 
   if (!result.success) {
     throw new Error(
@@ -243,6 +263,7 @@ export default function FreezeOTPValidationTable({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
+  const [teamFilter, setTeamFilter] = useState("ALL");
 
   const [refreshRequest, setRefreshRequest] = useState(0);
 
@@ -276,7 +297,6 @@ export default function FreezeOTPValidationTable({
         if (!active) return;
 
         setRecords(data);
-        onCountChange(data.length);
         setError("");
 
         setLastUpdated(
@@ -328,19 +348,27 @@ export default function FreezeOTPValidationTable({
     onCountChange,
   ]);
 
-  const totalRecords = records.length;
+  const filteredRecords = teamFilter === "ALL"
+    ? records
+    : records.filter((item) => getTeamNumber(item.Team) === teamFilter);
 
-  const clientVerified = records.filter(
+  useEffect(() => {
+    onCountChange(filteredRecords.length);
+  }, [filteredRecords, onCountChange]);
+
+  const totalRecords = filteredRecords.length;
+
+  const clientVerified = filteredRecords.filter(
     (item) =>
       item.FreezeInformation?.OTPVerification?.CLIENT?.verified
   ).length;
 
-  const hcaVerified = records.filter(
+  const hcaVerified = filteredRecords.filter(
     (item) =>
       item.FreezeInformation?.OTPVerification?.HCA?.verified
   ).length;
 
-  const bothVerified = records.filter(
+  const bothVerified = filteredRecords.filter(
     (item) =>
       item.FreezeInformation?.OTPVerification?.CLIENT?.verified &&
       item.FreezeInformation?.OTPVerification?.HCA?.verified
@@ -393,6 +421,25 @@ export default function FreezeOTPValidationTable({
             {refreshing ? "Refreshing..." : "Refresh"}
           </button>
         </div>
+      </div>
+
+      {/* TEAM FILTER */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-sm font-semibold text-slate-600">Team:</span>
+        {["ALL", "1", "2", "3"].map((team) => (
+          <button
+            key={team}
+            type="button"
+            onClick={() => setTeamFilter(team)}
+            className={`rounded-lg border px-3 py-2 text-sm font-semibold shadow-sm transition ${
+              teamFilter === team
+                ? "border-teal-600 bg-teal-600 text-white"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            {team === "ALL" ? "All Teams" : `Team ${team}`}
+          </button>
+        ))}
       </div>
 
       {/* SUMMARY CARDS */}
@@ -463,6 +510,7 @@ export default function FreezeOTPValidationTable({
                   "Expected Date of Start",
                   "Freeze Because of HCA",
                   "Freeze Because of Client",
+                  "Team",
                   "Reason",
                   "Going to Take Service or Not",
                   "OTP from Client and HCA",
@@ -489,14 +537,14 @@ export default function FreezeOTPValidationTable({
                     Loading Freeze records...
                   </td>
                 </tr>
-              ) : records.length === 0 ? (
+              ) : filteredRecords.length === 0 ? (
                 <tr>
                   <td colSpan={12} className="px-5 py-16 text-center text-sm text-slate-500">
                     No Freeze records found for the selected filters.
                   </td>
                 </tr>
               ) : (
-                records.map((item, index) => {
+                filteredRecords.map((item, index) => {
 
                   const freeze = item.FreezeInformation || {};
 
@@ -569,7 +617,11 @@ export default function FreezeOTPValidationTable({
                           color="amber"
                         />
                       </td>
-
+   <td className="px-4 py-4">
+                       {item.
+Team
+}
+                      </td>
                       {/* REASON */}
                       <td className="min-w-[220px] px-4 py-4">
                         <div className="space-y-1">

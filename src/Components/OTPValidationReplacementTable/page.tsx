@@ -12,6 +12,7 @@ import {
 
 
  interface ReplacementRecord {
+   Team: string;
   _id: string;
 
   ClientId?: string;
@@ -226,6 +227,7 @@ export default function ReplacementTable({
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [lastUpdated, setLastUpdated] = useState("");
+  const [teamFilter, setTeamFilter] = useState("All");
 
 
 useEffect(() => {
@@ -315,7 +317,18 @@ const refreshFreshData = () => {
 };
 
 
-  const filteredRecords = records;
+  const filteredRecords = records.filter((record) => {
+    if (teamFilter === "All") return true;
+
+    const team = String(record.Team ?? "").trim().replace(/\s+/g, "").toLowerCase();
+    const selectedTeam = teamFilter.replace(/\s+/g, "").toLowerCase();
+
+    return team === selectedTeam || team === selectedTeam.replace("team", "");
+  });
+
+  useEffect(() => {
+    onCountChange(filteredRecords.length);
+  }, [filteredRecords.length, onCountChange]);
 
   return (
     <div className="space-y-5">
@@ -351,19 +364,38 @@ const refreshFreshData = () => {
         </div>
       </div>
 
+      {/* Team Filter */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-sm font-semibold text-slate-600">Team:</span>
+        {["All", "Team 1", "Team 2", "Team 3"].map((team) => (
+          <button
+            key={team}
+            type="button"
+            onClick={() => setTeamFilter(team)}
+            className={`rounded-lg border px-4 py-2 text-xs font-semibold transition ${
+              teamFilter === team
+                ? "border-teal-600 bg-teal-600 text-white"
+                : "border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:text-teal-700"
+            }`}
+          >
+            {team}
+          </button>
+        ))}
+      </div>
+
       {/* Summary */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border bg-white p-4">
           <p className="text-sm text-slate-500">Total Replacements</p>
           <p className="mt-2 text-2xl font-bold text-slate-800">
-            {records.length}
+            {filteredRecords.length}
           </p>
         </div>
 
         <div className="rounded-xl border bg-white p-4">
           <p className="text-sm text-slate-500">Client Verified</p>
           <p className="mt-2 text-2xl font-bold text-emerald-600">
-            {records.filter(
+            {filteredRecords.filter(
               x => x.OTPValidationInfo?.CLIENT?.verified
             ).length}
           </p>
@@ -372,7 +404,7 @@ const refreshFreshData = () => {
         <div className="rounded-xl border bg-white p-4">
           <p className="text-sm text-slate-500">New HCA Verified</p>
           <p className="mt-2 text-2xl font-bold text-teal-600">
-            {records.filter(
+            {filteredRecords.filter(
               x => x.OTPValidationInfo?.NEWHCA?.verified
             ).length}
           </p>
@@ -414,6 +446,7 @@ const refreshFreshData = () => {
                     "Patient Name",
                     "HCA Name",
                     "Replacement Date & Time",
+                    "Team",
                     "OTP Client / HCA",
                     "Bag Checked",
                     "Reason Replacement",
@@ -458,6 +491,9 @@ const refreshFreshData = () => {
                         )}
                       </td>
 
+                      <td className="px-4 py-4">
+                        {item.Team || "—"}
+                      </td>
                     
 <td className="px-4 py-4">
   <div className="space-y-2">

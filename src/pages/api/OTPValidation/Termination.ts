@@ -11,6 +11,7 @@ export default async function handler(
 ) {
   if (req.method !== "GET") {
     res.setHeader("Allow", ["GET"]);
+
     return res.status(405).json({
       success: false,
       message: "Method not allowed",
@@ -27,7 +28,7 @@ export default async function handler(
     const filter: Record<string, any> = {};
 
     // STATE FILTER
-    if (state && state !== "All States") {
+    if (state !== "All States") {
       filter.ServiceState = state;
     }
 
@@ -45,7 +46,7 @@ export default async function handler(
     }
 
     // STATUS FILTER
-    if (status && status !== "All Statuses") {
+    if (status !== "All Statuses") {
       filter.PaymentVerificationStatus = status;
     }
 
@@ -96,7 +97,70 @@ export default async function handler(
         $match: filter,
       },
 
-      // 2. LOOKUP TERMINATION REASONS
+      // 2. LOOKUP CLIENT TEAM FROM REGISTRATION
+      {
+        $lookup: {
+          from: "Registration",
+
+          let: {
+            clientId: "$ClientId",
+          },
+
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    {
+                      $eq: ["$userId", "$$clientId"],
+                    },
+                    {
+                      $eq: ["$userType", "patient"],
+                    },
+                  ],
+                },
+              },
+            },
+            {
+              $project: {
+                _id: 0,
+                Team: 1,
+              },
+            },
+            {
+              $limit: 1,
+            },
+          ],
+
+          as: "ClientRegistration",
+        },
+      },
+
+      // 3. ADD TEAM TO TERMINATION RECORD
+      {
+        $addFields: {
+          Team: {
+            $ifNull: [
+              {
+                $arrayElemAt: [
+                  "$ClientRegistration.Team",
+                  0,
+                ],
+              },
+              "Not Entered",
+            ],
+          },
+        },
+      },
+
+      // 4. REMOVE TEMPORARY LOOKUP ARRAY
+      {
+        $project: {
+          ClientRegistration: 0,
+        },
+      },
+
+      // 5. LOOKUP TERMINATION REASONS
       {
         $lookup: {
           from: "TerminationandReplacementReasons",
@@ -111,12 +175,9 @@ export default async function handler(
               $match: {
                 $expr: {
                   $and: [
-                    // Stored HCA_id = Termination ClientId
                     {
                       $eq: ["$HCA_id", "$$clientId"],
                     },
-
-                    // Stored Client_Id = Termination HCAid
                     {
                       $eq: ["$Client_Id", "$$hcaId"],
                     },
@@ -140,7 +201,7 @@ export default async function handler(
         },
       },
 
-      // 3. ATTACH REASON DETAILS
+      // 6. ATTACH REASON DETAILS
       {
         $addFields: {
           TerminationReasonDetails: {
@@ -149,14 +210,14 @@ export default async function handler(
         },
       },
 
-      // 4. REMOVE TEMPORARY LOOKUP ARRAY
+      // 7. REMOVE TEMPORARY ARRAY
       {
         $project: {
           ReasonDetails: 0,
         },
       },
 
-      // 5. SORT LATEST RECORDS
+      // 8. SORT LATEST RECORDS
       {
         $sort: {
           UpdatedAt: -1,
@@ -164,7 +225,7 @@ export default async function handler(
         },
       },
 
-      // 6. LIMIT RECORDS
+      // 9. LIMIT RECORDS
       {
         $limit: 1000,
       },

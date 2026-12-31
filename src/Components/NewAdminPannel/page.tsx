@@ -83,7 +83,7 @@ const UserFirstName=useSelector((state:any)=>state.LogUserName)
   const [EffectiveDate,SetEffectiveDate]=useState("")
   const [Reason,SetReason]=useState("")
 const [SearchResult, setSearchResult] = useState("")
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState('Converted');
    const [isEditing, setIsEditing] = useState(false);
   const [AsignStatus, setAsignStatus] = useState("")
   const [LoginEmail, setLoginEmail] = useState("");
@@ -232,7 +232,7 @@ const ContetUserInterface = () => {
 
 useEffect(() => {
   const email = loggedInEmail?.toLowerCase();
-
+setSearch("Converted")
   if (!email) return;
 
   // Only redirect for an unauthorized account.
@@ -546,7 +546,29 @@ const monthNames = [
 
 
   }));
+ const filterByMonthAndYear = (
+    each: any,
+    SearchMonth: string,
+    SearchYear: string
+  ) => {
+    const checkDate = (value: any) => {
+      if (!value) return false;
 
+      const date = new Date(value);
+      if (isNaN(date.getTime())) return false;
+
+      const matchesMonth =
+        !SearchMonth ||
+        date.toLocaleString("default", { month: "long" }) === SearchMonth;
+
+      const matchesYear =
+        !SearchYear || date.getFullYear() === Number(SearchYear);
+
+      return matchesMonth && matchesYear;
+    };
+
+    return checkDate(each.LeadDate);
+  };
   const UpdatedFilterUserType = Finel
   .filter((each:any) => {
 
@@ -619,12 +641,9 @@ const monthNames = [
   checkDate(each.LeadDate);
 
 
-  const matchesHCAConditions =
-  UpdateduserType !== "healthcare-assistant" ||
-  (
-    matchesDate &&
-    !GetUserCurrentStatus(each.userId)
-  );
+  const matchesPatientDate =
+  UpdateduserType !== "patient" ||
+  filterByMonthAndYear(each, SearchMonth, SearchYear);
 
   return (
   HCPUserType &&
@@ -632,6 +651,7 @@ const monthNames = [
   matchesStatus &&
   matchesSearchResult &&
   matchesCurrentStatus &&
+  matchesPatientDate&&
   each.ServiceState === SelectedServiceStates 
 );
   })
@@ -641,33 +661,11 @@ const monthNames = [
  
 
 
-  const filterByMonthAndYear = (
-    each: any,
-    SearchMonth: string,
-    SearchYear: string
-  ) => {
-    const checkDate = (value: any) => {
-      if (!value) return false;
-
-      const date = new Date(value);
-      if (isNaN(date.getTime())) return false;
-
-      const matchesMonth =
-        !SearchMonth ||
-        date.toLocaleString("default", { month: "long" }) === SearchMonth;
-
-      const matchesYear =
-        !SearchYear || date.getFullYear() === Number(SearchYear);
-
-      return matchesMonth && matchesYear;
-    };
-
-    return checkDate(each.LeadDate);
-  };
+ 
 
 
   const MonthlyCount = Finel.filter((each:any) =>
-    filterByMonthAndYear(each, SearchMonth, SearchYear)&&!GetUserCurrentStatus(each.userId)
+    filterByMonthAndYear(each, SearchMonth, SearchYear)
   );
 
 
@@ -1849,10 +1847,7 @@ const UpdatePopup = async (a: any) => {
 
 
                             <td className="px-2 py-2">
-                              {(user?.DetailedVerification === false && UpdateduserType === "healthcare-assistant")||(UpdateduserType==='patient'&&user?.PDRStatus!=="Filled") ? <p className="inline-block px-2 py-1 text-[10px] text-center font-semibold 
-              text-neutral-700 bg-neutral-100 rounded-md">
-  Full Info Required 
-</p>
+                              {(user?.DetailedVerification === false && UpdateduserType === "healthcare-assistant")||(UpdateduserType==='patient'&&user?.PDRStatus!=="Filled") ? <Pencil className='cursor-pointer ml-4' size={18} strokeWidth={2.2}  onClick={()=>{dispatch(CurrrentPDRUserId(user.userId)) ; dispatch(Refresh("Please Wait......"));router.push("/NewLead")}}/>
  :
                                 <button
                                   className="w-full text-white bg-gradient-to-br from-[#00A9A5] to-[#007B7F] hover:from-[#01cfc7] hover:to-[#00403e] rounded-lg px-2 py-2 transition cursor-pointer text-xs sm:text-sm"

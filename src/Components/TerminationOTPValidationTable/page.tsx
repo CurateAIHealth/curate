@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { RefreshCw, CheckCircle2, Clock3, AlertCircle, KeyRound } from "lucide-react";
 
 interface TerminationRecord {
+  Team: any;
   _id: string;
   ClientName?: string;
   PatientName?: string;
@@ -147,6 +148,7 @@ export default function TerminationOTPValidationTable({
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
   const [refreshRequest, setRefreshRequest] = useState(0);
+  const [teamFilter, setTeamFilter] = useState("All");
   const forceRefreshRef = useRef(false);
 
   useEffect(() => {
@@ -165,7 +167,6 @@ export default function TerminationOTPValidationTable({
         );
         if (!active) return;
         setRecords(data);
-        onCountChange(data.length);
         setError("");
         setLastUpdated(new Date().toLocaleTimeString("en-IN"));
       } catch (err) {
@@ -193,6 +194,26 @@ export default function TerminationOTPValidationTable({
 
   const getField = (record: TerminationRecord, rootKey: keyof TerminationRecord, nestedKey: keyof NonNullable<TerminationRecord["OTPValidations"]>) =>
     record[rootKey] ?? record.OTPValidations?.[nestedKey];
+
+  const matchesTeamFilter = (record: TerminationRecord) => {
+    if (teamFilter === "All") return true;
+
+    const team = record.Team;
+    if (typeof team === "object" && team !== null) {
+      const teamValue = team.name ?? team.Name ?? team.team ?? team.Team ?? team._id;
+      return matchesTeamFilter;
+    }
+
+    const teamText = String(team ?? "").trim().toLowerCase();
+    const selectedTeam = teamFilter.replace("Team ", "");
+    return teamText === selectedTeam || teamText === `team ${selectedTeam}`;
+  };
+
+  const filteredRecords = records.filter(matchesTeamFilter);
+
+  useEffect(() => {
+    onCountChange(filteredRecords.length);
+  }, [records, teamFilter, onCountChange]);
 
   return (
     <div className="space-y-5">
@@ -222,11 +243,29 @@ export default function TerminationOTPValidationTable({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-sm font-semibold text-slate-600">Team:</span>
+        {["All", "Team 1", "Team 2", "Team 3"].map((team) => (
+          <button
+            key={team}
+            type="button"
+            onClick={() => setTeamFilter(team)}
+            className={`rounded-lg border px-3 py-2 text-sm font-semibold transition ${
+              teamFilter === team
+                ? "border-teal-600 bg-teal-600 text-white shadow-sm"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-teal-50"
+            }`}
+          >
+            {team}
+          </button>
+        ))}
+      </div>
+
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Total Terminations</p><p className="mt-2 text-2xl font-bold text-slate-800">{records.length}</p></div>
-        <div className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Client Verified</p><p className="mt-2 text-2xl font-bold text-emerald-600">{records.filter(x => x.OTPValidations?.CLIENT?.verified).length}</p></div>
-        <div className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">HCA Verified</p><p className="mt-2 text-2xl font-bold text-teal-600">{records.filter(x => x.OTPValidations?.HCA?.verified).length}</p></div>
-        <div className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Both Verified</p><p className="mt-2 text-2xl font-bold text-slate-800">{records.filter(x => x.OTPValidations?.CLIENT?.verified && x.OTPValidations?.HCA?.verified).length}</p></div>
+        <div className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Total Terminations</p><p className="mt-2 text-2xl font-bold text-slate-800">{filteredRecords.length}</p></div>
+        <div className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Client Verified</p><p className="mt-2 text-2xl font-bold text-emerald-600">{filteredRecords.filter(x => x.OTPValidations?.CLIENT?.verified).length}</p></div>
+        <div className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">HCA Verified</p><p className="mt-2 text-2xl font-bold text-teal-600">{filteredRecords.filter(x => x.OTPValidations?.HCA?.verified).length}</p></div>
+        <div className="rounded-xl border bg-white p-4"><p className="text-sm text-slate-500">Both Verified</p><p className="mt-2 text-2xl font-bold text-slate-800">{filteredRecords.filter(x => x.OTPValidations?.CLIENT?.verified && x.OTPValidations?.HCA?.verified).length}</p></div>
       </div>
 
       {error && <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700"><AlertCircle size={16} />{error}</div>}
@@ -236,15 +275,15 @@ export default function TerminationOTPValidationTable({
           <table className="w-full min-w-[1900px] border-collapse text-left">
             <thead className="sticky top-0 z-20 bg-[#dff9f7]">
               <tr className="text-xs font-extrabold uppercase tracking-wide text-[#073f3d]">
-                {["S.No", "Client Name", "HCA Name", "Time and Date of Termination", "Refund Status", "Bag Check Done", "HCA Availability After Termination", "Total Money Paid / Balance Due", "Termination Mode", "OTP from Patient", "OTP from HCA", "Termination Reason", "Feedback"].map((heading) => <th key={heading} className="border-b border-r border-teal-100 px-4 py-4 last:border-r-0">{heading}</th>)}
+                {["S.No", "Client Name", "HCA Name","Team", "Time and Date of Termination", "Refund Status", "Bag Check Done", "HCA Availability After Termination", "Total Money Paid / Balance Due", "Termination Mode", "OTP from Patient", "OTP from HCA", "Termination Reason", "Feedback"].map((heading) => <th key={heading} className="border-b border-r border-teal-100 px-4 py-4 last:border-r-0">{heading}</th>)}
               </tr>
             </thead>
             <tbody>
-              {loading && records.length === 0 ? (
-                <tr><td colSpan={13} className="px-5 py-16 text-center text-sm text-slate-500">Loading termination records...</td></tr>
-              ) : records.length === 0 ? (
-                <tr><td colSpan={13} className="px-5 py-16 text-center text-sm text-slate-500">No termination records found for the selected filters.</td></tr>
-              ) : records.map((item, index) => {
+              {loading && filteredRecords.length === 0 ? (
+                <tr><td colSpan={14} className="px-5 py-16 text-center text-sm text-slate-500">Loading termination records...</td></tr>
+              ) : filteredRecords.length === 0 ? (
+                <tr><td colSpan={14} className="px-5 py-16 text-center text-sm text-slate-500">No termination records found for the selected filters.</td></tr>
+              ) : filteredRecords.map((item, index) => {
                 const clientOtp = item.OTPValidations?.CLIENT;
                 const ClientOTPValue=item.OTPValidations?.CLIENT?.value
                 const hcaOtp = item.OTPValidations?.HCA;
@@ -260,6 +299,7 @@ const enteredReason = item.TerminationReasonDetails?.EnterdReason;
                     <td className="whitespace-nowrap px-4 py-4">{index + 1}</td>
                     <td className="whitespace-nowrap px-4 py-4 font-semibold text-slate-800">{display(item.PatientName || item.ClientName)}</td>
                     <td className="whitespace-nowrap px-4 py-4">{display(item.HCAName)}</td>
+                    <td className="whitespace-nowrap px-4 py-4">{item.Team}</td>
                     <td className="whitespace-nowrap px-4 py-4">{display(dateTime)}</td>
                     <td className="px-4 py-4">{display(getField(item, "RefundStatus", "RefundStatus"))}</td>
                     <td className="px-4 py-4">{display(getField(item, "BagCheckDone", "BagCheckDone"))}</td>

@@ -57,7 +57,7 @@ interface OTPValidationPopupProps {
   clientManual: boolean;
   hcaManual: boolean;
 
-  Mode: "In Person" | "On Call";
+Mode: "Live" | "Virtual";
   Collection: number;
   Check: "Yes" | "No";
   }) => Promise<void> | void;
@@ -124,7 +124,7 @@ const     [HCAdata,setHCAdata]=useState({
   const [clientOTPSent, setClientOTPSent] =
     useState(false);
 const [placementMode, setPlacementMode] = useState<
-  "In Person" | "On Call" | ""
+  "Live" | "Virtual" | ""
 >("");
 
 const [collectionAmount, setCollectionAmount] = useState("");
@@ -2142,25 +2142,24 @@ return (
   </h3>
 
   {/* Mode */}
-  <div>
-    <label className="mb-2 block text-xs font-semibold text-gray-600">
-      Mode of Placement
-    </label>
+ <div>
+  <label className="mb-2 block text-xs font-semibold text-gray-600">
+    Mode of Placement
+  </label>
 
-    <select
-      value={placementMode}
-      onChange={(e) =>
-        setPlacementMode(e.target.value as "In Person" | "On Call" | "")
-      }
-      disabled={isSubmitting}
-      className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-500"
-    >
-      <option value="">Select Mode</option>
-      <option value="In Person">In Person</option>
-      <option value="On Call">On Call</option>
-    </select>
-  </div>
-
+  <select
+    value={placementMode}
+    onChange={(e) =>
+      setPlacementMode(e.target.value as "Live" | "Virtual" | "")
+    }
+    disabled={isSubmitting}
+    className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-500"
+  >
+    <option value="">Select Mode</option>
+    <option value="Live">Live</option>
+    <option value="Virtual">Virtual</option>
+  </select>
+</div>
   {/* Collection Amount */}
   <div>
     <label className="mb-2 block text-xs font-semibold text-gray-600">
