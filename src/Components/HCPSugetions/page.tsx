@@ -829,13 +829,10 @@ if (!activeClient) {
           
           <div className="flex items-center gap-2.5">
             
-            <div className="h-10 w-10 rounded-xl bg-[#e0f2fe] flex items-center justify-center text-[#0284c7] font-bold text-sm">
-              {client.FirstName?.charAt(0)}
-            </div>
-
+           
             <div>
               <h2 className="text-sm font-semibold text-[#0f172a] leading-none">
-                {client.FirstName}
+                {client.FirstName}fdfd
               </h2>
 
               <p className="text-[11px] text-[#64748b] mt-1">
@@ -844,16 +841,7 @@ if (!activeClient) {
             </div>
           </div>
 
-          <span
-            className={`px-2 py-1 rounded-full text-[9px] font-medium
-            ${
-              selectedClientIndex === index
-                ? "bg-[#0ea5e9] text-white"
-                : "bg-[#f1f5f9] text-[#475569]"
-            }`}
-          >
-            Selected
-          </span>
+        
         </div>
 
         {/* Info */}
@@ -1112,7 +1100,7 @@ if (!activeClient) {
                 ) : (
                   <div className="md:h-[550px] overflow-y-auto flex flex-wrap justify-center md:justify-start gap-3 md:gap-2 scrollbar-thin scrollbar-thumb-gray-300 hover:scrollbar-thumb-gray-400 p-2">
                     {filteredHcps.map((hcp: any, idx: number) => {
-              
+              console.log("Get Age-----",hcp)
                       const alreadyInformed = ExsitingInformedUsers.some(
                         (each) =>
                           each.InformedHCPID === hcp.UserId &&
@@ -1158,9 +1146,10 @@ const isAssigned =
                             <div className="flex justify-center gap-1 mt-1 flex-wrap">
                               <span className="text-[9px] px-2 py-1 bg-green-50 border border-green-200 text-green-700 rounded-full">
                                 Age:{" "}
-                                {hcp["Date of Birth"]
+                                {hcp["Date of Birth"]||hcp.DateOfBirth
+
                                   ? calculateAgeIndianFormat(
-                                    new Date(hcp["Date of Birth"]).toLocaleDateString(
+                                    new Date(hcp["Date of Birth"]||hcp.DateOfBirth).toLocaleDateString(
                                       "en-IN"
                                     )
                                   )

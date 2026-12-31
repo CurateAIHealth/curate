@@ -472,7 +472,7 @@ const handleOTPValidation = async ({
   hcaSource: OTPSource;
   clientManual: boolean;
   hcaManual: boolean;
-  Mode: "In Person" | "On Call";
+  Mode: "Live" | "Virtual";
   Collection: number;
   Check: "Yes" | "No";
 }) => {
@@ -514,7 +514,7 @@ const handleOTPValidation = async ({
     }
 
     // Validate placement information
-    if (!["In Person", "On Call"].includes(Mode)) {
+    if (!["Live", "Virtual"].includes(Mode)) {
       alert("Invalid placement mode.");
       return;
     }
@@ -1790,6 +1790,7 @@ const PreviewHCAInfo = async () => {
                   selected={formData?.Speciality_Areas}
                   editable={isEditing.PatientCardEditing}
                   onChange={(val) => handleChange("Speciality_Areas", val)}
+                  multiple={true}
 
                 />
                 <CheckboxGroup
@@ -1798,6 +1799,7 @@ const PreviewHCAInfo = async () => {
                   selected={formData?.OnGoing_Treatment}
                   editable={isEditing.PatientCardEditing}
                   onChange={(val) => handleChange("OnGoing_Treatment", val)}
+                  multiple={true}
 
                 />
                 <FieldItem
@@ -2062,7 +2064,7 @@ const PreviewHCAInfo = async () => {
 
                 <CheckboxGroup
                   label="Oral Care (Brushing & Face Fash)"
-                  options={['Yes', 'No']}
+                  options={['Dependent', 'Independent']}
                   selected={formData?.Brushing_FaceFash}
                   editable={isEditing.Hygiene}
                   onChange={(val) => handleChange("Brushing_FaceFash", val)}
@@ -2071,7 +2073,7 @@ const PreviewHCAInfo = async () => {
 
                 <CheckboxGroup
                   label="Patient Room (Cleaning)"
-                  options={['Yes', 'No']}
+                  options={['Dependent', 'Independent']}
                   selected={formData?.PatientRoomCleaning}
                   editable={isEditing.Hygiene}
                   onChange={(val) => handleChange("PatientRoomCleaning", val)}
@@ -2079,7 +2081,7 @@ const PreviewHCAInfo = async () => {
                 />
                 <CheckboxGroup
                   label=" Patient BathRoom (Cleaning)"
-                  options={['Yes', 'No']}
+                  options={['Dependent', 'Independent']}
                   selected={formData?.PatientBathRoomCleaning}
                   editable={isEditing.Hygiene}
                   onChange={(val) => handleChange("PatientBathRoomCleaning", val)}
@@ -2087,7 +2089,7 @@ const PreviewHCAInfo = async () => {
                 />
                 <CheckboxGroup
                   label="Dressing & Grooming"
-                  options={['Yes', 'No']}
+                  options={['Dependent', 'Independent']}
                   selected={formData?.Dressing_Grooming}
                   editable={isEditing.Hygiene}
                   onChange={(val) => handleChange("Dressing_Grooming", val)}
@@ -2133,7 +2135,7 @@ const PreviewHCAInfo = async () => {
                 />
                 <CheckboxGroup
                   label="Patient Bathing"
-                  options={["Bed Bath", "Sponge Bath", "Water Bathing"]}
+                  options={["Dependent", "Independent"]}
                   selected={formData?.PatientBathing}
                   editable={isEditing.Hygiene}
                   onChange={(val) => handleChange("PatientBathing", val)}
@@ -2157,7 +2159,7 @@ const PreviewHCAInfo = async () => {
                 />
                 <CheckboxGroup
                   label="Comode"
-                  options={["Indian", "Western"]}
+                  options={["Indian", "Western", "Both"]}
                   selected={formData?.Comode}
                   editable={isEditing.Hygiene}
                   onChange={(val) => handleChange("Comode", val)}
@@ -2212,6 +2214,7 @@ const PreviewHCAInfo = async () => {
                   options={nutritionFeeds}
                   selected={formData?.Feeding_Method}
                   editable={isEditing.PatientDetails}
+                  multiple
 
                   onChange={(val) => handleChange("Feeding_Method", val)}
 
@@ -2240,13 +2243,14 @@ const PreviewHCAInfo = async () => {
                   options={["Morning", "Afternoon", "Evening", 'Night']}
                   selected={formData?.Juice}
                   editable={isEditing.PatientDetails}
+                  multiple
 
                   onChange={(val) => handleChange("Juice", val)}
 
                 />
                 <CheckboxGroup
                   label="Allergies"
-                  options={['Yes', 'No']}
+                  options={['Yes', 'No', 'Both']}
                   selected={formData?.Allergies}
                   editable={isEditing.PatientDetails}
 
@@ -2256,13 +2260,21 @@ const PreviewHCAInfo = async () => {
 
                 {formData?.Allergies === 'Yes' && <CheckboxGroup
                   label="AllergyOption"
-                  options={Allergiesoptions}
+                  options={[...(Allergiesoptions || []), "Other"]}
                   selected={formData?.AllergyOption}
                   editable={isEditing.PatientDetails}
 
                   onChange={(val) => handleChange("AllergyOption", val)}
 
                 />}
+                {formData?.Allergies === 'Yes' && formData?.AllergyOption === "Other" &&
+                  <FieldItem
+                    label="Other Allergy"
+                    value={formData?.OtherAllergy}
+                    editable={isEditing.PatientDetails}
+                    onChange={(val) => handleChange("OtherAllergy", val)}
+
+                  />}
 
                 <CheckboxGroup
                   label="Diabetic"
@@ -2300,11 +2312,14 @@ const PreviewHCAInfo = async () => {
                   options={FootItems}
                   selected={formData?.FoodPreparation}
                   editable={isEditing.PatientDetails}
+                  multiple
 
                   onChange={(val) => handleChange("FoodPreparation", val)}
 
                 />
-                {formData?.FoodPreparation === "OtherItem" &&
+                {(Array.isArray(formData?.FoodPreparation)
+                  ? formData.FoodPreparation.includes("OtherItem")
+                  : formData?.FoodPreparation === "OtherItem") &&
                   <FieldItem
                     label="FoodPreparationInputs"
                     value={formData?.FoodPreparationInputs}

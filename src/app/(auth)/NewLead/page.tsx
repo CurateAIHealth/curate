@@ -373,7 +373,7 @@ const handleCmChange = (value: string) => {
   };
   const handleLogout = () => {
     
-    router.push('/DashBoard');
+    router.back();
  dispatch(Refresh(""))
   };
 
@@ -1886,7 +1886,7 @@ const hasSubTypes = (service: any): service is ServiceWithSubType => {
             type="submit"
             className="px-4 md:mb-2 sm:px-6 py-2 bg-purple-600 text-white rounded-md shadow hover:bg-purple-700 cursor-pointer transition"
           >
-      Fill Pdr
+   Update Full Informaton
           </button>
         </div>
       </form>

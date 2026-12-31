@@ -615,13 +615,18 @@ const monthNames = [
     matchesDate &&
     !GetUserCurrentStatus(each.userId)
   );
-
+const matchesPatientDate =
+  UpdateduserType === "patient" ||
+  (
+    filterByMonthAndYear(each, SearchMonth, SearchYear)
+  );
   return (
   HCPUserType &&
   matchesType &&
   matchesStatus &&
   matchesSearchResult &&
   matchesCurrentStatus &&
+  matchesPatientDate&&
   each.ServiceState === SelectedServiceStates 
 );
   })
@@ -660,7 +665,9 @@ const monthNames = [
     filterByMonthAndYear(each, SearchMonth, SearchYear)&&!GetUserCurrentStatus(each.userId)
   );
 
-
+console.log(
+  'Check current Task-----',MonthlyCount
+)
  
 
 

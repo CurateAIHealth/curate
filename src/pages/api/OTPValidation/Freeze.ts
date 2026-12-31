@@ -9,8 +9,14 @@ export default async function handler(
   req: NextApiRequest,
   res: NextApiResponse
 ) {
+  res.setHeader(
+    "Cache-Control",
+    "no-store, no-cache, must-revalidate"
+  );
+
   if (req.method !== "GET") {
     res.setHeader("Allow", ["GET"]);
+
     return res.status(405).json({
       success: false,
       message: "Method not allowed",
@@ -84,7 +90,6 @@ export default async function handler(
         { ServiceState: searchRegex },
         { Month: searchRegex },
 
-        // EXISTING FREEZE FIELDS
         { "FreezeInformation.Reason": searchRegex },
         { "FreezeInformation.OtherReason": searchRegex },
         { "FreezeInformation.AdditionalNotes": searchRegex },
@@ -97,7 +102,6 @@ export default async function handler(
         { "FreezeInformation.FreezeEndDate": searchRegex },
         { "FreezeInformation.FreezeEndTime": searchRegex },
 
-        // NEW THREE FIELDS
         { "FreezeInformation.GoingToTakeService": searchRegex },
         { "FreezeInformation.ModeOfLeaving": searchRegex },
         { "FreezeInformation.BagChecked": searchRegex },
@@ -116,15 +120,88 @@ export default async function handler(
 
     const collection = db.collection("Deployment");
 
-    // FETCH FREEZE RECORDS
+    // FETCH FREEZE RECORDS + REGISTRATION TEAM
     const data = await collection
-      .find(filter)
-      .sort({
-        "FreezeInformation.UpdatedAt": -1,
-        UpdatedAt: -1,
-        _id: -1,
-      })
-      .limit(1000)
+      .aggregate([
+        {
+          $match: filter,
+        },
+
+        {
+          $lookup: {
+            from: "Registration",
+            let: {
+              deploymentClientId: "$ClientId",
+            },
+            pipeline: [
+              {
+                $match: {
+                  $expr: {
+                    $and: [
+                      {
+                        $eq: [
+                          "$userId",
+                          "$$deploymentClientId",
+                        ],
+                      },
+                      {
+                        $eq: ["$userType", "patient"],
+                      },
+                    ],
+                  },
+                },
+              },
+              {
+                $project: {
+                  _id: 0,
+                  Team: 1,
+                },
+              },
+              {
+                $limit: 1,
+              },
+            ],
+            as: "RegistrationInfo",
+          },
+        },
+
+        // ADD TEAM FIELD
+        {
+          $addFields: {
+            Team: {
+              $convert: {
+                input: {
+                  $arrayElemAt: [
+                    "$RegistrationInfo.Team",
+                    0,
+                  ],
+                },
+                to: "double",
+                onError: null,
+                onNull: null,
+              },
+            },
+          },
+        },
+
+        {
+          $project: {
+            RegistrationInfo: 0,
+          },
+        },
+
+        {
+          $sort: {
+            "FreezeInformation.UpdatedAt": -1,
+            UpdatedAt: -1,
+            _id: -1,
+          },
+        },
+
+        {
+          $limit: 1000,
+        },
+      ])
       .toArray();
 
     return res.status(200).json({
@@ -134,6 +211,8 @@ export default async function handler(
       data: data.map((item: any) => ({
         ...item,
         _id: item._id?.toString(),
+
+        Team: item.Team ?? null,
 
         FreezeInformation: item.FreezeInformation || {},
 

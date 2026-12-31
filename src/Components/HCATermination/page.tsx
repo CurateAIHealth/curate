@@ -1824,8 +1824,8 @@ const UpdateTerminationInformation = async () => {
                       <label className={labelClass}>Termination Type</label>
                       <select className={inputClass} value={terminationMode} onChange={(e) => setTerminationMode(e.target.value)}>
                         <option value="">Select termination type</option>
-                        <option value="In-person">In-person</option>
-                        <option value="On-call">On-call</option>
+                        <option value="Virtual">Virtual</option>
+                        <option value="Live">Live</option>
                       </select>
                     </div>
                     <div>

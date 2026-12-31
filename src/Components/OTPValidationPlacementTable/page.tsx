@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 interface PlacementRecord {
+  Team: string;
   _id: string;
 
   ClientId?: string;
@@ -140,7 +141,7 @@ const fetchPlacementRecords = async (
         }
 
         const result = await response.json();
-
+console.log("Check Team-----",result)
         if (!result.success) {
           throw new Error(result.message);
         }
@@ -205,6 +206,23 @@ export default function PlacementTable({
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
   const [refreshTrigger, setRefreshTrigger] = useState(0);
+  const [teamFilter, setTeamFilter] = useState("All");
+
+  const filteredRecords = records.filter((item) => {
+    if (teamFilter === "All") return true;
+
+    const team = String(item.Team || "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, "");
+    const selectedTeam = teamFilter.toLowerCase().replace(/\s+/g, "");
+
+    return team === selectedTeam || team === selectedTeam.replace("team", "");
+  });
+
+  useEffect(() => {
+    onCountChange(filteredRecords.length);
+  }, [filteredRecords.length, onCountChange]);
 
   useEffect(() => {
     let active = true;
@@ -332,7 +350,7 @@ export default function PlacementTable({
           </p>
 
           <p className="mt-2 text-2xl font-bold text-slate-800">
-            {records.length}
+            {filteredRecords.length}
           </p>
         </div>
 
@@ -342,7 +360,7 @@ export default function PlacementTable({
           </p>
 
           <p className="mt-2 text-2xl font-bold text-emerald-600">
-            {records.filter(
+            {filteredRecords.filter(
               (x) => x.ValidationData?.ClientOTPVerified
             ).length}
           </p>
@@ -354,11 +372,29 @@ export default function PlacementTable({
           </p>
 
           <p className="mt-2 text-2xl font-bold text-teal-600">
-            {records.filter(
+            {filteredRecords.filter(
               (x) => x.ValidationData?.HCAOTPVerified
             ).length}
           </p>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-xs font-semibold text-slate-600">Filter by Team:</span>
+        {["All", "Team 1", "Team 2", "Team 3"].map((team) => (
+          <button
+            key={team}
+            type="button"
+            onClick={() => setTeamFilter(team)}
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+              teamFilter === team
+                ? "border-teal-600 bg-teal-600 text-white"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-teal-50"
+            }`}
+          >
+            {team}
+          </button>
+        ))}
       </div>
 
       <p className="text-xs text-slate-400">
@@ -396,7 +432,8 @@ export default function PlacementTable({
                     "Time and Date of Placement",
                     "OTP Client / HCA",
                     "PDA - Pre Deployment Assessment",
-                    "Mode of Placement - In Person / On Call",
+                    "Team",
+                    "Mode of Placement -Virtial / Live",
                     "Collection?",
                     "Quality Check and Safety Check",
                   ].map((heading) => (
@@ -411,7 +448,7 @@ export default function PlacementTable({
               </thead>
 
               <tbody>
-                {records.map((item, index) => {
+                {filteredRecords.map((item, index) => {
                   const validation = item.ValidationData;
 const hasValidationData =
   item.ValidationData &&
@@ -478,7 +515,9 @@ const hasValidationData =
                           </span>
                         )}
                       </td>
-
+<td className="px-4 py-4">
+                        {item.Team || "—"}
+                      </td>
                 <td className="px-4 py-4">
   {hasValidationData ? (
     item.ValidationData?.Mode ? (

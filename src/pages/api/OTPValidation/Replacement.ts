@@ -32,7 +32,6 @@ export default async function handler(
       year = "All Years",
     } = req.query;
 
-    // Validate query parameters
     if (
       typeof state !== "string" ||
       typeof search !== "string" ||
@@ -66,27 +65,21 @@ export default async function handler(
     // Build MongoDB filters
     const filter: Record<string, any> = {};
 
-    // State filter
     if (state !== "All States") {
       filter.ServiceState = state;
     }
 
-    // Status filter
     if (status !== "All Statuses") {
       filter.Status = status;
     }
 
-    // Month and Year filter using Monthkey
+    // Month and Year filter
     if (month !== "All Months" && year !== "All Years") {
       filter.Month = `${year}-${month}`;
     } else if (year !== "All Years") {
-      filter.Month = {
-        $regex: `^${year}-`,
-      };
+      filter.Month = { $regex: `^${year}-` };
     } else if (month !== "All Months") {
-      filter.Month = {
-        $regex: `-${month}$`,
-      };
+      filter.Month = { $regex: `-${month}$` };
     }
 
     // Search filter
@@ -112,96 +105,148 @@ export default async function handler(
       ];
     }
 
-   
+    const records = await replacementCollection.aggregate([
+      // Apply existing filters
+      {
+        $match: filter,
+      },
 
-
-const records = await replacementCollection
-  .aggregate([
-    // Apply existing filters first
-    {
-      $match: filter,
-    },
-
-    // Fetch replacement reason
-    {
-      $lookup: {
-        from: "TerminationandReplacementReasons",
-
-        let: {
-          existingHCP: "$HCAId",
-          availableHCP: "$NewHCAId",
-          replacementDate: "$ReplacementDate",
-          replacementTime: "$ReplacementTime",
-        },
-
-        pipeline: [
-          {
-            $match: {
-              $expr: {
-                $and: [
-                  {
-                    $eq: ["$ExistingHCP", "$$existingHCP"],
-                  },
-                  {
-                    $eq: ["$AvailableHCP", "$$availableHCP"],
-                  },
-                  {
-                    $eq: [
-                      "$ReplacementDate",
-                      "$$replacementDate",
-                    ],
-                  },
-                  {
-                    $eq: [
-                      "$ReplacementTime",
-                      "$$replacementTime",
-                    ],
-                  },
-                ],
+      // Lookup Client Team from Registration
+      {
+        $lookup: {
+          from: "Registration",
+          let: {
+            clientId: "$ClientId",
+          },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    {
+                      $eq: ["$userId", "$$clientId"],
+                    },
+                    {
+                      $eq: ["$userType", "patient"],
+                    },
+                  ],
+                },
               },
             },
-          },
-          {
-            $project: {
-              _id: 1,
-              Reason: 1,
-              EnterdReason: 1,
+            {
+              $project: {
+                _id: 0,
+                Team: 1,
+              },
             },
-          },
-        ],
-
-        as: "ReasonDetails",
-      },
-    },
-
-    // Convert the array to a single object
-    {
-      $addFields: {
-        ReplacementReason: {
-          $arrayElemAt: ["$ReasonDetails", 0],
+            {
+              $limit: 1,
+            },
+          ],
+          as: "ClientRegistration",
         },
       },
-    },
 
-    {
-      $project: {
-        ReasonDetails: 0,
+      // Add Team directly to response
+      {
+        $addFields: {
+          Team: {
+            $ifNull: [
+              {
+                $arrayElemAt: [
+                  "$ClientRegistration.Team",
+                  0,
+                ],
+              },
+              "Not Entered",
+            ],
+          },
+        },
       },
-    },
 
-    {
-      $sort: {
-        ReplacedAt: -1,
-        UpdatedAt: -1,
+      // Remove temporary lookup array
+      {
+        $project: {
+          ClientRegistration: 0,
+        },
       },
-    },
 
-    {
-      $limit: 1000,
-    },
-  ])
-  .toArray();
+      // Fetch replacement reason
+      {
+        $lookup: {
+          from: "TerminationandReplacementReasons",
+          let: {
+            existingHCP: "$HCAId",
+            availableHCP: "$NewHCAId",
+            replacementDate: "$ReplacementDate",
+            replacementTime: "$ReplacementTime",
+          },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    {
+                      $eq: ["$ExistingHCP", "$$existingHCP"],
+                    },
+                    {
+                      $eq: ["$AvailableHCP", "$$availableHCP"],
+                    },
+                    {
+                      $eq: [
+                        "$ReplacementDate",
+                        "$$replacementDate",
+                      ],
+                    },
+                    {
+                      $eq: [
+                        "$ReplacementTime",
+                        "$$replacementTime",
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+            {
+              $project: {
+                _id: 1,
+                Reason: 1,
+                EnterdReason: 1,
+              },
+            },
+          ],
+          as: "ReasonDetails",
+        },
+      },
 
+      // Convert reason array to object
+      {
+        $addFields: {
+          ReplacementReason: {
+            $arrayElemAt: ["$ReasonDetails", 0],
+          },
+        },
+      },
+
+      {
+        $project: {
+          ReasonDetails: 0,
+        },
+      },
+
+      // Sort and limit
+      {
+        $sort: {
+          ReplacedAt: -1,
+          UpdatedAt: -1,
+        },
+      },
+
+      {
+        $limit: 1000,
+      },
+    ]).toArray();
 
     const safeRecords = records.map((record) => ({
       ...record,
