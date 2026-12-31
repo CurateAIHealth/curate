@@ -3117,7 +3117,7 @@ Margin: ₹${Number(totalMargin || 0).toLocaleString("en-IN")}`
           <div className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white px-2 py-3 shadow-sm">
               <div className="flex flex-col items-center text-center">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                  Daily Total Margin
+                  Daily Total Margin 
                 </p>
 
                 <h2 className="mt-1 text-md font-bold text-slate-800">
@@ -3463,7 +3463,7 @@ Margin: ₹${Number(totalMargin || 0).toLocaleString("en-IN")}`
               <div className="text-center">
 
                 <label className="mb-1.5 block text-xs font-semibold text-gray-700">
-                  Service Work State {Popuptype} ,
+                  Service Work State  ,
                 </label>
 
                 <div className="relative">
@@ -3489,23 +3489,25 @@ Margin: ₹${Number(totalMargin || 0).toLocaleString("en-IN")}`
               </div>
               {/* Month */}
               <select
-                value={SearchMonth}
-                onChange={(e) => GetMonthFreshData(e.target.value)}
-                className="
-        w-full sm:w-[140px] h-[40px]
-        rounded-xl border border-gray-300
-        px-3 text-sm bg-white text-gray-800
-        focus:outline-none focus:ring-2 focus:ring-indigo-500
-      "
-              >
+  value={SearchMonth}
+  onChange={(e) => GetMonthFreshData(e.target.value)}
+  className="
+    w-full sm:w-[140px] h-[40px]
+    rounded-xl border border-gray-300
+    px-3 text-sm bg-white text-gray-800
+    focus:outline-none focus:ring-2 focus:ring-indigo-500
+  "
+>
+  <option value="">All Months</option>
 
-                <option value="">All Months</option>
-                {[...Array(12)].map((_, i) => (
-                  <option key={i} value={`${i + 1}`}>
-                    {new Date(0, i).toLocaleString("default", { month: "long" })}
-                  </option>
-                ))}
-              </select>
+  {[...Array(12)].map((_, i) => (
+    <option key={i} value={String(i + 1).padStart(2, "0")}>
+      {new Date(0, i).toLocaleString("default", {
+        month: "long",
+      })}
+    </option>
+  ))}
+</select>
 
               {/* Year */}
               <select

@@ -66,9 +66,29 @@ export default async function handler(
         ClearDashboardCache(dashboardTypes);
       }
     }
+ // Normalize Month: YYYY-M → YYYY-MM
+    const monthMatch = Month.trim().match(/^(\d{4})-(\d{1,2})$/);
 
+    if (!monthMatch) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid Month format. Expected YYYY-M or YYYY-MM.",
+      });
+    }
+
+    const year = monthMatch[1];
+    const monthNumber = Number(monthMatch[2]);
+
+    if (monthNumber < 1 || monthNumber > 12) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid month. Month must be between 1 and 12.",
+      });
+    }
+
+    const NormalizedMonth = `${year}-${String(monthNumber).padStart(2, "0")}`;
     // Existing dashboard fetching logic — unchanged.
-    const result = await GetDashboardData(userId, Month);
+    const result = await GetDashboardData(userId, NormalizedMonth);
 
     return res.status(200).json(result);
 
