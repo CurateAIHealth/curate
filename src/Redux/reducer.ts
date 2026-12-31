@@ -271,7 +271,7 @@ export const YearFilter = (state: any = new Date().getFullYear(), action: any) =
     }
 }
 
-export const MonthFilter = (state: any = new Date().getMonth() + 1, action: any) => {
+export const MonthFilter = (state: any = String(new Date().getMonth() + 1).padStart(2, "0"), action: any) => {
     switch (action.type) {
         case "UpdateMonthFilter":
             return action.payload;
