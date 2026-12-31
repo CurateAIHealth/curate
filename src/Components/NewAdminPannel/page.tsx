@@ -83,7 +83,7 @@ const UserFirstName=useSelector((state:any)=>state.LogUserName)
   const [EffectiveDate,SetEffectiveDate]=useState("")
   const [Reason,SetReason]=useState("")
 const [SearchResult, setSearchResult] = useState("")
-  const [search, setSearch] = useState('Converted');
+  const [search, setSearch] = useState('');
    const [isEditing, setIsEditing] = useState(false);
   const [AsignStatus, setAsignStatus] = useState("")
   const [LoginEmail, setLoginEmail] = useState("");
@@ -232,7 +232,7 @@ const ContetUserInterface = () => {
 
 useEffect(() => {
   const email = loggedInEmail?.toLowerCase();
-setSearch("Converted")
+
   if (!email) return;
 
   // Only redirect for an unauthorized account.
@@ -569,94 +569,65 @@ const monthNames = [
 
     return checkDate(each.LeadDate);
   };
-  const UpdatedFilterUserType = Finel
-  .filter((each:any) => {
 
+const UpdatedFilterUserType = Finel
+  .filter((each: any) => {
 
-  
-    
+    // User type filter
     const matchesType =
-      !UpdateduserType || each.userType === UpdateduserType;
+      !UpdateduserType ||
+      each.userType === UpdateduserType;
 
+    // Apply Client Status ONLY to patients
+    const matchesStatus =
+      UpdateduserType !== "patient" ||
+      !search ||
+      (
+        search === "None"
+          ? !each.ClientStatus
+          : each.ClientStatus === search
+      );
 
-      
-   const matchesStatus =
-  !search ||
-  (
-    (search === "None" ? !each.ClientStatus : each.ClientStatus === search) &&
-    each.userType === "patient"
-  );
-
-        
-    // const notAdmin =
-    //   each.Email?.toLowerCase() !== "admin@curatehealth.in";
-
-
-      
+    // Search filter
     const matchesSearchResult =
       !SearchResult ||
       [each.FirstName, each.Email, each.Contact]
         .filter(Boolean)
         .some((value) =>
-          value
-            .toString()
+          value.toString()
             .toLowerCase()
             .includes(SearchResult.toLowerCase())
         );
 
-
-        
+    // Current status filter
     const matchesCurrentStatus =
-      !HCPCurrentStatus || each.CurrentStatus === HCPCurrentStatus;
+      !HCPCurrentStatus ||
+      each.CurrentStatus === HCPCurrentStatus;
 
-  const HCPUserType =
-  !HCPPreviewtype ||
-  each.PreviewUserType.toLowerCase() === HCPPreviewtype.toLowerCase();
+    // HCA / HCP / HCN filter
+    const matchesHCPType =
+      !HCPPreviewtype ||
+      (each.PreviewUserType || "HCA").toLowerCase() ===
+        HCPPreviewtype.toLowerCase();
 
+    // Month and year filter only for patients
+    const matchesPatientDate =
+      UpdateduserType !== "patient" ||
+      filterByMonthAndYear(each, SearchMonth, SearchYear);
 
-
-    // Date Checker
-    const checkDate = (value: any) => {
-  if (!value) return false;
-
-  const date = new Date(value);
-  if (isNaN(date.getTime())) return false;
-
-  const monthNames = [
-    "January","February","March","April","May","June",
-    "July","August","September","October","November","December"
-  ];
-
-  const matchesMonth =
-    !SearchMonth || monthNames[date.getMonth()] === SearchMonth;
-
-  const matchesYear =
-    !SearchYear || date.getFullYear() === Number(SearchYear);
-
-  return matchesMonth && matchesYear;
-};
-
-  const matchesDate =
-  (!SearchMonth && !SearchYear) ||
-  checkDate(each.LeadDate);
-
-
-  const matchesPatientDate =
-  UpdateduserType !== "patient" ||
-  filterByMonthAndYear(each, SearchMonth, SearchYear);
-
-  return (
-  HCPUserType &&
-  matchesType &&
-  matchesStatus &&
-  matchesSearchResult &&
-  matchesCurrentStatus &&
-  matchesPatientDate&&
-  each.ServiceState === SelectedServiceStates 
-);
+    return (
+      matchesType &&
+      matchesStatus &&
+      matchesSearchResult &&
+      matchesCurrentStatus &&
+      matchesHCPType &&
+      matchesPatientDate &&
+      each.ServiceState === SelectedServiceStates
+    );
   })
   .slice()
   .reverse();
+
 
  
 
@@ -2645,7 +2616,7 @@ onClick={()=>UpdateNavigattosuggetions()}
       "
                 >
                   <option value="">All Years</option>
-                  {[2024, 2025, 2026].map((year) => (
+                  {[2024, 2025, 2026,2027,2028].map((year) => (
                     <option key={year} value={year}>
                       {year}
                     </option>

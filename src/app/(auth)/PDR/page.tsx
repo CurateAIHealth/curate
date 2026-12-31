@@ -2639,7 +2639,7 @@ const PreviewHCAInfo = async () => {
           Invoice Information 
         </h2>
         <p className="text-sm text-gray-400">
-          Fill in billing and service details
+          Collection Amount
         </p>
       </div>
     </div>
@@ -3142,7 +3142,7 @@ dispatch(UpdateFetchedInformation(payload));
   formData && Object.keys(formData).length > 0 ? (
     <PreviewComponent
         data={{ ...formData, InvoiseInformation,HCAId:DeploaymentInformation.HCA_Id}}
-      Advance={Number(AdvanceAmount) || 0}
+      Advance={Number(ValidateDetails.Collection)||0}
       ValidationData={ValidateDetails}
     />
   ) : (

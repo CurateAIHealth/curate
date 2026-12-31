@@ -13,6 +13,7 @@ import { LoadingData } from "@/Components/Loading/page";
 import { GetHCPFullName, normalizeDate, years } from "@/Lib/Actions";
 import { teams } from "@/Lib/Content";
 import LoadingPopup from "@/Components/SwitchMonth/page";
+import axios from "axios";
 
 
 type AttendanceStatus = "Present" | "Absent" | "Leave" | "Holiday";
@@ -144,7 +145,8 @@ useEffect(() => {
       invoice: each.invoice,
       PDRStatus:each.PDRStatus,
       ServiceState:each.ServiceState,
-      Team:GetTeamNumber(each.ClientId)
+      Team:GetTeamNumber(each.ClientId),
+      Month:each.Month,
 
 
 
@@ -169,6 +171,7 @@ useEffect(() => {
     Status: each.Status,
     provider:each.provider,
     payTerms:each.payTerms,
+     Month:each.Month,
 
 
   }));
@@ -317,10 +320,62 @@ SetActionStatusMessage("Please Wait Working On Time Sheet Extention")
     setClientsInformation([...ClientsInformation]);
   };
 
-  const handleDeleteClick = (clientId: any) => {
-    setDeleteTargetId(clientId);
-    setShowDeletePopup(true);
-  };
+
+const handleDeleteClick = async (client: any) => {
+  if (
+    deleteTargetId?.Client_Id === client?.Client_Id &&
+    deleteTargetId?.Month === client?.Month
+  ) {
+    return;
+  }
+
+  try {
+    if (!client?.Client_Id || !client?.Month || !client?.HCA_Id) {
+      SetActionStatusMessage("Invalid PDR information");
+      return;
+    }
+
+    setDeleteTargetId(client);
+    SetActionStatusMessage("Please wait... Deleting PDR");
+
+    const response = await axios.delete("/api/PDR/DeletePDR", {
+      data: {
+        ClientId: client.Client_Id,
+        Month: client.Month,
+        HCA_Id: client.HCA_Id,
+        ImpValue: "Admin",
+      },
+    });
+
+    if (response.data.success) {
+      setClientsInformation((prev) =>
+        prev.filter(
+          (each: any) =>
+            !(
+              each.ClientId === client.Client_Id &&
+              each.Month === client.Month
+            )
+        )
+      );
+
+      SetActionStatusMessage(
+        "PDR deleted and HCA status updated successfully"
+      );
+    } else {
+      throw new Error(response.data.message || "Failed to delete PDR");
+    }
+
+  } catch (error: any) {
+    console.error("Delete PDR Error:", error);
+
+    SetActionStatusMessage(
+      error.response?.data?.message || error.message || "Failed to delete PDR"
+    );
+  } finally {
+    setDeleteTargetId(null);
+  }
+};
+
 
   // const confirmDelete = async(selectedReason: string) => {
   //   if (deleteTargetId) {
@@ -587,7 +642,22 @@ const GetMonthFreshData = async (r: string) => {
  
      <select
        value={SearchYear}
-        onChange={(e) => dispatch(UpdateYearFilter(e.target.value))}
+       onChange={async (e) => {
+         const year = e.target.value;
+         dispatch(UpdateYearFilter(year));
+         setIsSwitchingMonth(true);
+         SetActionStatusMessage("Please Wait Fetching Data...");
+         try {
+           const updatedData: any = await GetTimeSheetInfoforPdr(SearchMonth, year);
+           setClientsInformation(updatedData ?? []);
+           SetActionStatusMessage("Data Updated Successfully");
+         } catch (error) {
+           console.error("Year filter error:", error);
+           SetActionStatusMessage("Failed to fetch data. Please try again.");
+         } finally {
+           setIsSwitchingMonth(false);
+         }
+       }}
        className="
          w-full rounded-xl border border-gray-300
          px-4 py-3 text-sm bg-white text-gray-800
@@ -711,20 +781,46 @@ const GetMonthFreshData = async (r: string) => {
           </td>
 
           <td className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 text-center">
-            <button
-              onClick={() => updatePopup(c)}
-              className="mx-auto p-1 sm:p-2 rounded-full hover:scale-105 transition-all duration-300"
-            >
-              {c.PDRStatus ? (
-                <div className="p-2 rounded-full bg-emerald-100 text-emerald-600">
+            <div className="flex items-center justify-center gap-1">
+              <button
+                type="button"
+                onClick={() => updatePopup(c)}
+                className="p-2 rounded-full bg-emerald-100 text-emerald-600 hover:bg-emerald-200 hover:scale-105 transition-all duration-300"
+                aria-label={c.PDRStatus ? "View PDR" : "Update PDR"}
+                title={c.PDRStatus ? "View PDR" : "Update PDR"}
+              >
+                {c.PDRStatus ? (
                   <Eye size={16} className="sm:w-[18px] sm:h-[18px]" />
-                </div>
-              ) : (
-                <div className="p-2 rounded-full bg-red-100 text-red-600">
+                ) : (
                   <SquarePen size={16} className="sm:w-[18px] sm:h-[18px]" />
-                </div>
+                )}
+              </button>
+
+              {!c.PDRStatus && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteClick(c)}
+                  disabled={
+                    deleteTargetId?.Client_Id === c.Client_Id &&
+                    deleteTargetId?.Month === c.Month
+                  }
+                  className="p-2 rounded-full bg-red-100 text-red-600 hover:bg-red-200 hover:scale-105 transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
+                  aria-label="Delete pending PDR"
+                  aria-busy={
+                    deleteTargetId?.Client_Id === c.Client_Id &&
+                    deleteTargetId?.Month === c.Month
+                  }
+                  title="Delete"
+                >
+                  {deleteTargetId?.Client_Id === c.Client_Id &&
+                  deleteTargetId?.Month === c.Month ? (
+                    <Loader2 size={16} className="sm:w-[18px] sm:h-[18px] animate-spin" />
+                  ) : (
+                    <Trash size={16} className="sm:w-[18px] sm:h-[18px]" />
+                  )}
+                </button>
               )}
-            </button>
+            </div>
           </td>
         </tr>
       ))}
@@ -777,26 +873,51 @@ const GetMonthFreshData = async (r: string) => {
         </div>
       </div>
 
-      <button
-        onClick={() => updatePopup(c)}
-        className={`w-full mt-4 flex items-center justify-center gap-2 py-2.5 rounded-xl font-medium transition-all ${
-          c.PDRStatus
-            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-            : "bg-red-50 text-red-700 border border-red-200"
-        }`}
-      >
-        {c.PDRStatus ? (
-          <>
-            <Eye size={18} />
-            View PDR
-          </>
-        ) : (
-          <>
-            <SquarePen size={18} />
-            Update PDR
-          </>
+      <div className="flex gap-2 mt-4">
+        <button
+          type="button"
+          onClick={() => updatePopup(c)}
+          className="px-4 py-2 flex items-center justify-center gap-2 rounded-xl font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 hover:bg-emerald-200 transition-all"
+          aria-label={c.PDRStatus ? "View PDR" : "Update PDR"}
+        >
+          {c.PDRStatus ? (
+            <>
+              <Eye size={18} />
+              View PDR
+            </>
+          ) : (
+            <>
+              <SquarePen size={18} />
+              Update PDR
+            </>
+          )}
+        </button>
+
+        {!c.PDRStatus && (
+          <button
+            type="button"
+            onClick={() => handleDeleteClick(c)}
+            disabled={
+              deleteTargetId?.Client_Id === c.Client_Id &&
+              deleteTargetId?.Month === c.Month
+            }
+            className="px-4 py-2 flex items-center justify-center gap-2 rounded-xl font-medium bg-red-100 text-red-600 hover:bg-red-200 transition-all disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="Delete pending PDR"
+            aria-busy={
+              deleteTargetId?.Client_Id === c.Client_Id &&
+              deleteTargetId?.Month === c.Month
+            }
+            title="Delete"
+          >
+            {deleteTargetId?.Client_Id === c.Client_Id &&
+            deleteTargetId?.Month === c.Month ? (
+              <Loader2 size={18} className="animate-spin" />
+            ) : (
+              <Trash size={18} />
+            )}
+          </button>
         )}
-      </button>
+      </div>
     </div>
   ))}
 </div>

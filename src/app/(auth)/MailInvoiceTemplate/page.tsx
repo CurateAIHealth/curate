@@ -516,27 +516,45 @@ const SendInvoice = async () => {
       );
     }
     // ✅ Dynamic import
-    const { default: html2pdf } = await import("html2pdf.js");
+   const { default: html2pdf } = await import("html2pdf.js");
 
-    // ✅ Generate PDF Blob
-    const pdfBlob: Blob = await html2pdf()
-      .from(element)
-      .set({
-        margin: 10,
-        filename: `invoice-${invoice.number || "document"}.pdf`,
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          allowTaint: false,
-          logging: false,
-        },
-        jsPDF: {
-          unit: "mm",
-          format: "a4",
-          orientation: "portrait",
-        },
-      })
-      .outputPdf("blob");
+// Generate compressed PDF
+const pdfBlob: Blob = await html2pdf()
+  .from(element)
+  .set({
+    margin: 10,
+
+    filename: `invoice-${invoice.number || "document"}.pdf`,
+
+    image: {
+      type: "jpeg",
+      quality: 0.65,
+    },
+
+    html2canvas: {
+      scale: 1,
+      useCORS: true,
+      allowTaint: false,
+      logging: false,
+      imageTimeout: 15000,
+      backgroundColor: "#ffffff",
+    },
+
+    jsPDF: {
+      unit: "mm",
+      format: "a4",
+      orientation: "portrait",
+    },
+
+    ...{ pagebreak: { mode: ["css", "legacy"] } },
+  })
+  .outputPdf("blob");
+
+console.log(
+  "Original PDF Size:",
+  (pdfBlob.size / 1024).toFixed(2),
+  "KB"
+);
 
     // ✅ Convert Blob → Base64
     const base64 = await new Promise<string>((resolve, reject) => {
@@ -878,7 +896,7 @@ const addOtherService = () => {
     <div className="w-full sm:w-auto sm:ml-auto">
       <button 
         className="w-full cursor-pointer sm:w-auto bg-gradient-to-br from-[#00A9A5] to-[#005f61] hover:from-[#01cfc7] hover:to-[#00403e] text-white px-3 py-1 rounded"
-        onClick={() => Router.push("/Invoices")}
+        onClick={() => Router.back()}
       >
         Invoice
       </button>
